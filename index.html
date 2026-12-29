@@ -1,0 +1,1990 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>국립경주박물관 메타버스 - Fine-H (주)파인에이치</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; overflow: hidden; background-color: #87ceeb; color: #1e293b; }
+        #canvas-container { width: 100vw; height: 100vh; position: relative; cursor: grab; }
+        #canvas-container:active { cursor: grabbing; }
+
+        /* 상단 HUD */
+        .top-hud {
+            position: absolute; top: 16px; left: 20px; right: 20px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            pointer-events: none; z-index: 10; flex-wrap: wrap; gap: 10px;
+        }
+        .brand-box {
+            background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(12px);
+            padding: 14px 22px; border-radius: 14px; border: 1px solid rgba(251, 191, 36, 0.4);
+            pointer-events: auto; box-shadow: 0 8px 30px rgba(0,0,0,0.4); color: #fff;
+            display: flex; align-items: center; gap: 16px;
+        }
+        .company-badge {
+            background: #ffffff; padding: 8px 14px; border-radius: 10px;
+            text-align: center; border: 2px solid #2b4499; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .company-badge .en {
+            font-family: 'Georgia', 'Times New Roman', serif; font-style: italic;
+            font-weight: 900; font-size: 1.35rem; color: #2b4499; letter-spacing: 0.5px; line-height: 1.1;
+        }
+        .company-badge .ko {
+            font-family: 'Malgun Gothic', sans-serif; font-weight: 700;
+            font-size: 0.72rem; color: #666666; margin-top: 2px;
+        }
+        .brand-text h1 { font-size: 1.22rem; font-weight: 800; color: #fbbf24; margin-bottom: 4px; }
+        .brand-text p { font-size: 0.8rem; color: #cbd5e1; }
+        .room-indicator {
+            margin-top: 7px; display: inline-block; background: rgba(251, 191, 36, 0.2);
+            color: #fde68a; padding: 4px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 800;
+            border: 1px solid rgba(251, 191, 36, 0.5);
+        }
+
+        .stamp-box {
+            background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(12px);
+            padding: 12px 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18);
+            display: flex; align-items: center; gap: 10px; pointer-events: auto;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.4); flex-wrap: wrap; color: #fff;
+        }
+        .stamp-progress { font-size: 0.95rem; font-weight: 800; color: #fbbf24; margin-right: 4px; }
+        .btn-hud {
+            background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+            padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.84rem;
+            cursor: pointer; transition: 0.2s;
+        }
+        .btn-hud:hover { background: #fbbf24; color: #0f172a; border-color: #fbbf24; }
+        .btn-sound { background: rgba(56, 189, 248, 0.2); border-color: #38bdf8; color: #bae6fd; }
+        .btn-sound.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+        .btn-admin { background: #059669; border-color: #10b981; }
+        .btn-cert { background: linear-gradient(135deg, #d97706, #b45309); border: none; display: none; }
+
+        /* 좌측 하단 WASD 컨트롤러 */
+        .wasd-hud {
+            position: absolute; bottom: 92px; left: 20px;
+            background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(8px);
+            padding: 12px 15px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18);
+            z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 5px;
+        }
+        .wasd-title { font-size: 0.74rem; color: #fde68a; margin-bottom: 2px; font-weight: 700; text-align: center; }
+        .key-row { display: flex; gap: 5px; }
+        .key-btn {
+            width: 38px; height: 38px; background: rgba(255,255,255,0.12);
+            border: 1px solid rgba(255,255,255,0.25); border-radius: 7px;
+            color: #fff; font-weight: 800; font-size: 0.88rem; display: flex;
+            justify-content: center; align-items: center; cursor: pointer;
+        }
+        .key-btn:active, .key-btn.pressed { background: #fbbf24; color: #0f172a; border-color: #fbbf24; }
+
+        /* 중앙 하단 안내 툴팁 */
+        .guide-banner {
+            position: absolute; bottom: 78px; left: 50%; transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.88); color: #f8fafc; padding: 7px 18px;
+            border-radius: 20px; font-size: 0.82rem; font-weight: 600; pointer-events: none;
+            border: 1px solid rgba(251, 191, 36, 0.4); z-index: 9; white-space: nowrap;
+        }
+
+        /* 하단 공간 이동 바 */
+        .bottom-hud {
+            position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(12px);
+            padding: 10px 18px; border-radius: 50px; border: 1px solid rgba(255,255,255,0.18);
+            display: flex; gap: 8px; align-items: center; z-index: 10;
+            box-shadow: 0 10px 35px rgba(0,0,0,0.45); width: max-content; max-width: 96vw; flex-wrap: wrap; justify-content: center;
+        }
+        .room-btn {
+            background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.2);
+            padding: 8px 14px; border-radius: 25px; font-size: 0.82rem; font-weight: 700; cursor: pointer; transition: 0.2s;
+        }
+        .room-btn:hover, .room-btn.active { background: #fbbf24; color: #0f172a; border-color: #fbbf24; }
+
+        /* 우측 유물 목록 & 사진 업로드 서랍 */
+        .side-drawer {
+            position: fixed; top: 82px; right: 20px; width: 430px; max-height: 80vh;
+            background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(16px);
+            border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 18px;
+            padding: 20px; z-index: 50; display: none; flex-direction: column;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.7); color: #fff;
+        }
+        .drawer-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);
+        }
+        .drawer-header h3 { font-size: 1.05rem; color: #fbbf24; font-weight: 800; }
+        .drawer-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+        .drawer-item {
+            background: rgba(255,255,255,0.06); padding: 10px 12px; border-radius: 12px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            border: 1px solid rgba(255,255,255,0.1); transition: 0.2s;
+        }
+        .drawer-item:hover { background: rgba(255,255,255,0.1); border-color: rgba(251, 191, 36, 0.4); }
+        .drawer-thumb {
+            width: 48px; height: 58px; border-radius: 6px; object-fit: cover;
+            border: 1px solid #fbbf24; background: #09090b; flex-shrink: 0; cursor: pointer;
+        }
+        .drawer-item-info { flex: 1; cursor: pointer; }
+        .drawer-item-info:hover .drawer-item-title { color: #fbbf24; }
+        .drawer-item-title { font-size: 0.88rem; font-weight: 800; color: #f8fafc; }
+        .drawer-item-sub { font-size: 0.73rem; color: #94a3b8; margin-top: 3px; }
+        .upload-label {
+            background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 7px 11px; border-radius: 8px;
+            font-size: 0.76rem; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+        }
+        .upload-label:hover { transform: scale(1.04); }
+
+        /* 상세 학습 모달 */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.84); backdrop-filter: blur(8px);
+            display: none; justify-content: center; align-items: center; z-index: 100; padding: 20px;
+        }
+        .modal-card {
+            background: #18181b; color: #f4f4f5; width: 100%; max-width: 980px; border-radius: 22px;
+            border: 2px solid rgba(251, 191, 36, 0.4); overflow: hidden;
+            display: grid; grid-template-columns: 1.05fr 1.1fr; box-shadow: 0 25px 60px rgba(0,0,0,0.85);
+        }
+        .modal-img-wrap {
+            background: radial-gradient(circle at center, #27272a 0%, #09090b 100%);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center; padding: 24px; min-height: 420px; overflow: hidden;
+        }
+        .modal-img-wrap img {
+            max-width: 100%; max-height: 400px; object-fit: contain;
+            border-radius: 10px; transition: transform 0.3s ease; cursor: zoom-in;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.7);
+        }
+        .modal-img-wrap img.zoomed { transform: scale(1.75); cursor: zoom-out; z-index: 20; }
+        .zoom-hint { margin-top: 12px; font-size: 0.78rem; color: #fde68a; font-weight: 600; }
+        .modal-info { padding: 32px; display: flex; flex-direction: column; justify-content: space-between; }
+        .era-badge {
+            display: inline-block; background: rgba(217, 119, 6, 0.25); color: #fbbf24;
+            padding: 5px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 700; margin-bottom: 10px; width: fit-content;
+        }
+        .modal-title { font-size: 1.6rem; font-weight: 800; color: #fff; margin-bottom: 14px; }
+        .modal-desc {
+            font-size: 0.98rem; line-height: 1.75; color: #d4d4d8; margin-bottom: 18px;
+            background: rgba(255,255,255,0.04); padding: 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);
+            max-height: 200px; overflow-y: auto; user-select: text;
+        }
+        .point-box {
+            background: rgba(251, 191, 36, 0.1); border-left: 4px solid #fbbf24;
+            padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-size: 0.9rem; color: #fde68a; line-height: 1.5;
+        }
+        .modal-actions { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+        .btn-tts {
+            background: #d97706; color: #fff; border: none; padding: 12px 18px;
+            border-radius: 10px; font-size: 0.9rem; font-weight: 800; cursor: pointer;
+        }
+        .btn-close {
+            background: rgba(255,255,255,0.14); color: #fff; border: none;
+            padding: 12px 20px; border-radius: 10px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+        }
+
+        /* 수료증 모달 */
+        .cert-card {
+            background: #fff; color: #0f172a; max-width: 560px; width: 100%;
+            border-radius: 20px; padding: 40px; text-align: center; border: 8px double #d97706;
+        }
+        .cert-card h2 { font-size: 1.85rem; color: #b45309; margin-bottom: 14px; }
+        .cert-card p { font-size: 0.98rem; color: #334155; line-height: 1.6; margin-bottom: 20px; }
+        .cert-input { width: 85%; padding: 12px; font-size: 1rem; border: 2px solid #cbd5e1; border-radius: 8px; text-align: center; margin-bottom: 18px; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- 상단 HUD -->
+    <div class="top-hud">
+        <div class="brand-box">
+            <div class="company-badge">
+                <div class="en">Fine-H</div>
+                <div class="ko">(주)파인에이치</div>
+            </div>
+            <div class="brand-text">
+                <h1>🏛️ 국립경주박물관 현장체험학습관</h1>
+                <p>(주)파인에이치 실감형 메타버스 교육 솔루션 · 실물형 3D 유물 & 프리미엄 사진 액자</p>
+                <div class="room-indicator" id="current-room-label">📍 현재 위치: 야외 정문 광장 (본관 입구 앞)</div>
+            </div>
+        </div>
+        <div class="stamp-box">
+            <div class="stamp-progress" id="stamp-status">🌟 관람 스탬프: 0 / 12</div>
+            <button class="btn-hud btn-sound active" id="btn-sound" onclick="toggleAmbientSound()">🐦 새소리 & 발걸음 소리: 켜짐</button>
+            <button class="btn-hud btn-admin" onclick="toggleDrawer()">📷 유물 12선 / 실물 사진 등록</button>
+            <button class="btn-hud btn-cert" id="btn-open-cert" onclick="openCertModal()">🎓 수료증 발급</button>
+        </div>
+    </div>
+
+    <!-- 우측 서랍 (사진 등록 시 예쁜 박물관 골드 액자로 자동 가공!) -->
+    <div class="side-drawer" id="side-drawer">
+        <div class="drawer-header">
+            <h3>🏛️ 유물 12선 이동 & 실물 사진 등록</h3>
+            <button style="background:none;border:none;color:#fff;font-size:1.2rem;cursor:pointer;" onclick="toggleDrawer()">✕</button>
+        </div>
+        <p style="font-size:0.77rem; color:#fde68a; margin-bottom:10px; line-height:1.45;">
+            ✨ <b>[📷 사진 등록]</b>을 누르면 사진이 <b>박물관 공식 골드 프레임 + 유물 명패 액자</b>로 예쁘게 자동 가공되어 전시관 벽면과 유리 진열장 안에 즉시 적용됩니다!
+        </p>
+        <div class="drawer-list" id="drawer-list"></div>
+    </div>
+
+    <!-- 좌측 하단 WASD 패드 -->
+    <div class="wasd-hud">
+        <div class="wasd-title">🚶 바라보는 방향으로 이동<br>(WASD / 방향키)</div>
+        <div class="key-row">
+            <div class="key-btn" id="key-w" onpointerdown="setMoveKey('w', true)" onpointerup="setMoveKey('w', false)" onpointerleave="setMoveKey('w', false)">W</div>
+        </div>
+        <div class="key-row">
+            <div class="key-btn" id="key-a" onpointerdown="setMoveKey('a', true)" onpointerup="setMoveKey('a', false)" onpointerleave="setMoveKey('a', false)">A</div>
+            <div class="key-btn" id="key-s" onpointerdown="setMoveKey('s', true)" onpointerup="setMoveKey('s', false)" onpointerleave="setMoveKey('s', false)">S</div>
+            <div class="key-btn" id="key-d" onpointerdown="setMoveKey('d', true)" onpointerup="setMoveKey('d', false)" onpointerleave="setMoveKey('d', false)">D</div>
+        </div>
+    </div>
+
+    <div class="guide-banner">
+        💡 각 유리 진열장 안의 유물이 실제 모습(금관·빗살무늬토기·석검·갑옷·기마토기·수막새·불상·주령구)으로 정밀 제작되었습니다!
+    </div>
+
+    <!-- 하단 층별 이동 바 -->
+    <div class="bottom-hud">
+        <button class="room-btn active" onclick="teleportToZone('outdoor')">🌳 야외 정문·종각</button>
+        <button class="room-btn" onclick="teleportToZone('lobby1f')">🏛️ 1층 중앙 로비 (Fine-H 로고)</button>
+        <button class="room-btn" onclick="teleportToZone('hall1_1f')">🏺 1층 좌측: 제1전시실</button>
+        <button class="room-btn" onclick="teleportToZone('hall2_1f')">👑 1층 우측: 제2전시실</button>
+        <button class="room-btn" onclick="teleportToZone('lobby2f')">🪜 2층 중앙 홀 (계단 위)</button>
+        <button class="room-btn" onclick="teleportToZone('hall3_2f')">😊 2층 좌측: 제3전시실</button>
+        <button class="room-btn" onclick="teleportToZone('hall4_2f')">🪷 2층 우측: 제4전시실</button>
+    </div>
+
+    <!-- 상세 학습 모달 (모달창 안에서도 바로 사진 변경 가능!) -->
+    <div class="modal-overlay" id="artifact-modal">
+        <div class="modal-card">
+            <div class="modal-img-wrap">
+                <img id="modal-img" src="" alt="유물 이미지" onclick="toggleZoom(this)">
+                <div class="zoom-hint">🔍 이미지를 클릭하면 크게 확대해서 관찰할 수 있어요!</div>
+            </div>
+            <div class="modal-info">
+                <div>
+                    <div class="era-badge" id="modal-era">전시관 및 시대</div>
+                    <h2 class="modal-title" id="modal-title">유물 이름</h2>
+                    <div class="modal-desc" id="modal-desc">유물 설명</div>
+                    <div class="point-box" id="modal-point">관찰 포인트</div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn-tts" onclick="speakDescription()">🔊 AI 학예사 설명 듣기</button>
+                    <label class="upload-label" style="padding:12px 16px; font-size:0.88rem;">
+                        📷 이 유물 실물 사진 등록
+                        <input type="file" accept="image/*" style="display:none;" onchange="handleModalImageUpload(event)">
+                    </label>
+                    <button class="btn-close" onclick="closeModal()">닫기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 수료증 모달 -->
+    <div class="modal-overlay" id="cert-modal">
+        <div class="cert-card">
+            <h2>🎓 국립경주박물관 현장체험학습 수료증</h2>
+            <p>야외 정원부터 본관 1층·2층의 모든 전시실을 탐험하며 12점의 핵심 문화유산 관람을 성실히 마쳤습니다.</p>
+            <input type="text" id="student-name" class="cert-input" placeholder="학교 학년 반 이름을 입력하세요">
+            <p style="font-size:0.88rem; color:#64748b;">위 학생은 (주)파인에이치 디지털 박물관 현장체험학습 과정을 이수하였기에 이 증서를 수여합니다.<br><strong>2026년 Fine-H (주)파인에이치 교육원</strong></p>
+            <div style="display:flex; gap:10px; justify-content:center; margin-top:20px;">
+                <button class="btn-tts" onclick="window.print()">🖨️ 수료증 인쇄 / PDF 저장</button>
+                <button class="btn-close" style="background:#1e293b;" onclick="closeCertModal()">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 0. 새소리 & 걸을 때 나는 발걸음 소리(Footstep) 엔진
+        // =========================================================================
+        let audioCtx = null;
+        let soundEnabled = true;
+        let soundStarted = false;
+        let birdTimer = null;
+        let lastStepTime = 0;
+        let stepToggle = false;
+
+        function initAmbientAudio() {
+            if (soundStarted || !soundEnabled) return;
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                soundStarted = true;
+
+                setTimeout(() => playBirdChirpCluster(), 500);
+                birdTimer = setInterval(() => {
+                    if (soundEnabled && audioCtx) playBirdChirpCluster();
+                }, 4000);
+            } catch (e) {}
+        }
+
+        function playFootstepSound(isIndoorWood) {
+            if (!audioCtx || !soundEnabled) return;
+            const now = performance.now();
+            if (now - lastStepTime < 340) return;
+            lastStepTime = now;
+            stepToggle = !stepToggle;
+
+            const t0 = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const oscGain = audioCtx.createGain();
+            osc.type = 'triangle';
+            const baseFreq = isIndoorWood ? (stepToggle ? 115 : 105) : (stepToggle ? 145 : 132);
+            osc.frequency.setValueAtTime(baseFreq, t0);
+            osc.frequency.exponentialRampToValueAtTime(38, t0 + 0.075);
+
+            oscGain.gain.setValueAtTime(0.001, t0);
+            oscGain.gain.linearRampToValueAtTime(0.14, t0 + 0.01);
+            oscGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
+
+            osc.connect(oscGain);
+            oscGain.connect(audioCtx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.09);
+
+            const bufferSize = audioCtx.sampleRate * 0.05;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+            }
+            const whiteNoise = audioCtx.createBufferSource();
+            whiteNoise.buffer = noiseBuffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(isIndoorWood ? 800 : 1200, t0);
+            filter.Q.setValueAtTime(2.5, t0);
+
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(0.06, t0);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.045);
+
+            whiteNoise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            whiteNoise.start(t0);
+        }
+
+        function playSingleBirdNote(delaySec, startFreq, endFreq, durationSec, vol = 0.045) {
+            if (!audioCtx || !soundEnabled) return;
+            const t0 = audioCtx.currentTime + delaySec;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(startFreq, t0);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + durationSec * 0.75);
+            osc.frequency.exponentialRampToValueAtTime(startFreq * 0.95, t0 + durationSec);
+
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(vol, t0 + durationSec * 0.2);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t0);
+            osc.stop(t0 + durationSec + 0.02);
+        }
+
+        function playBirdChirpCluster() {
+            if (!audioCtx || !soundEnabled) return;
+            const basePitch = 2400 + Math.random() * 600;
+            playSingleBirdNote(0.0, basePitch, basePitch * 1.35, 0.11, 0.04);
+            playSingleBirdNote(0.14, basePitch * 1.1, basePitch * 1.45, 0.13, 0.045);
+            if (Math.random() > 0.3) {
+                playSingleBirdNote(0.32, basePitch * 0.95, basePitch * 1.3, 0.16, 0.035);
+            }
+        }
+
+        function toggleAmbientSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('btn-sound');
+            if (soundEnabled) {
+                btn.innerText = "🐦 새소리 & 발걸음 소리: 켜짐";
+                btn.classList.add('active');
+                if (!soundStarted) initAmbientAudio();
+                else playBirdChirpCluster();
+            } else {
+                btn.innerText = "🔇 새소리 & 발걸음 소리: 꺼짐";
+                btn.classList.remove('active');
+            }
+        }
+
+        window.addEventListener('pointerdown', initAmbientAudio, { once: true });
+        window.addEventListener('keydown', initAmbientAudio, { once: true });
+
+        // =========================================================================
+        // 1. Fine-H 로고 & 기와지붕 & 순수 예술 벽화 디자인 텍스처 생성기
+        // =========================================================================
+        function createFineHLogoTexture() {
+            const c = document.createElement('canvas');
+            c.width = 1200; c.height = 680;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 1200, 680);
+
+            ctx.strokeStyle = '#2b4499';
+            ctx.lineWidth = 18;
+            ctx.strokeRect(20, 20, 1160, 640);
+
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(42, 42, 1116, 596);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            ctx.save();
+            ctx.translate(600, 265);
+            ctx.transform(1, 0, -0.18, 1, 0, 0);
+            ctx.fillStyle = '#2b4499';
+            ctx.font = '900 220px "Georgia", "Times New Roman", serif';
+            ctx.fillText('Fine-H', 0, 0);
+            ctx.restore();
+
+            ctx.fillStyle = '#666666';
+            ctx.font = 'bold 105px "Malgun Gothic", "Pretendard", sans-serif';
+            ctx.fillText('(주)파인에이치', 600, 505);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createAuthenticGiwaSlopeTexture() {
+            const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#3a3e44'; ctx.fillRect(0, 0, 1024, 1024);
+
+            const cols = 32;
+            const colW = 1024 / cols;
+            for (let i = 0; i < cols; i++) {
+                const x = i * colW;
+                ctx.fillStyle = '#26292e';
+                ctx.fillRect(x, 0, colW * 0.56, 1024);
+                for (let y = 0; y < 1024; y += 20) {
+                    ctx.fillStyle = '#141619';
+                    ctx.fillRect(x, y, colW * 0.56, 5);
+                    ctx.fillStyle = '#32363d';
+                    ctx.fillRect(x, y + 5, colW * 0.56, 15);
+                }
+
+                const sx = x + colW * 0.56;
+                const sw = colW * 0.44;
+                const grad = ctx.createLinearGradient(sx, 0, sx + sw, 0);
+                grad.addColorStop(0, '#454a52');
+                grad.addColorStop(0.45, '#8c929c');
+                grad.addColorStop(1, '#383c43');
+                ctx.fillStyle = grad;
+                ctx.fillRect(sx, 0, sw, 1024);
+
+                for (let y = 0; y < 1024; y += 64) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                    ctx.fillRect(sx, y, sw, 3);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 1);
+            return tex;
+        }
+
+        function createDancheongEavesTexture() {
+            const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1f2226'; ctx.fillRect(0, 0, 1024, 90);
+            for (let x = 24; x < 1024; x += 48) {
+                ctx.fillStyle = '#4b5058';
+                ctx.beginPath(); ctx.arc(x + 24, 38, 16, 0, Math.PI); ctx.fill();
+                ctx.fillStyle = '#6e7582';
+                ctx.beginPath(); ctx.arc(x, 42, 16, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#32363d'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(x, 42, 11, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.fillStyle = '#2d5a4c'; ctx.fillRect(0, 90, 1024, 70);
+            ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(0, 93); ctx.lineTo(1024, 93); ctx.stroke();
+            for (let x = 24; x < 1024; x += 48) {
+                ctx.fillStyle = '#ea580c';
+                ctx.beginPath(); ctx.arc(x, 126, 15, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath(); ctx.arc(x, 126, 7, 0, Math.PI * 2); ctx.fill();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.repeat.set(6, 1);
+            return tex;
+        }
+
+        function createSillaHistoricalMuralTexture(theme) {
+            const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+            const ctx = c.getContext('2d');
+
+            const isLobby = (theme === 'lobby');
+            const grad = ctx.createLinearGradient(0, 0, 0, 512);
+            if (isLobby) {
+                grad.addColorStop(0, '#f2ece1');
+                grad.addColorStop(0.6, '#e8decb');
+                grad.addColorStop(1, '#d8c9b0');
+            } else {
+                grad.addColorStop(0, '#181a20');
+                grad.addColorStop(0.6, '#20232b');
+                grad.addColorStop(1, '#14161b');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1024, 512);
+
+            const lineCol = isLobby ? 'rgba(138, 92, 42, 0.28)' : 'rgba(217, 158, 59, 0.22)';
+            const mountainFill1 = isLobby ? 'rgba(160, 118, 70, 0.12)' : 'rgba(217, 158, 59, 0.06)';
+            const mountainFill2 = isLobby ? 'rgba(140, 98, 52, 0.18)' : 'rgba(217, 158, 59, 0.10)';
+
+            ctx.strokeStyle = lineCol;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(14, 18, 996, 476);
+            ctx.strokeRect(24, 28, 976, 456);
+
+            ctx.fillStyle = mountainFill1;
+            ctx.beginPath();
+            ctx.moveTo(0, 490);
+            ctx.quadraticCurveTo(180, 260, 380, 420);
+            ctx.quadraticCurveTo(580, 220, 820, 400);
+            ctx.quadraticCurveTo(940, 310, 1024, 430);
+            ctx.lineTo(1024, 490);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = mountainFill2;
+            [[150, 494, 145], [390, 494, 185], [660, 494, 160], [890, 494, 135]].forEach(([cx, cy, r]) => {
+                ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.fill();
+                ctx.stroke();
+            });
+
+            [200, 512, 824].forEach((cx, idx) => {
+                ctx.save();
+                ctx.translate(cx, idx === 1 ? 185 : 215);
+                ctx.strokeStyle = lineCol;
+                ctx.lineWidth = 2;
+                const rad = idx === 1 ? 88 : 72;
+                ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(0, 0, rad * 0.72, 0, Math.PI * 2); ctx.stroke();
+                for (let a = 0; a < 8; a++) {
+                    ctx.rotate(Math.PI / 4);
+                    ctx.beginPath();
+                    ctx.ellipse(0, -rad * 0.45, rad * 0.18, rad * 0.38, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 1);
+            return tex;
+        }
+
+        function createFineStonePaverTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#cbc3b8'; ctx.fillRect(0, 0, 512, 512);
+            for (let y = 0; y < 512; y += 64) {
+                const off = (y / 64) % 2 === 0 ? 0 : 32;
+                for (let x = -32; x < 512; x += 64) {
+                    ctx.fillStyle = (x + y) % 128 === 0 ? '#dfd8ce' : '#bdb4a8';
+                    ctx.fillRect(x + off + 2, y + 2, 60, 60);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(18, 18);
+            return tex;
+        }
+
+        function createPolishedMarbleTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#eee8de'; ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = '#d8d0c4'; ctx.lineWidth = 2;
+            for (let i = 0; i <= 512; i += 128) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(10, 10);
+            return tex;
+        }
+
+        function createDarkWoodFloorTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#5c321c'; ctx.fillRect(0, 0, 512, 512);
+            for (let y = 0; y < 512; y += 32) {
+                ctx.fillStyle = (y / 32) % 2 === 0 ? '#693a21' : '#4f2a17';
+                ctx.fillRect(0, y, 512, 30);
+                ctx.fillStyle = '#381c0e';
+                ctx.fillRect(0, y + 30, 512, 2);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(12, 12);
+            return tex;
+        }
+
+        function createBalustradeTex() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#e5e3de'; ctx.fillRect(0, 0, 512, 128);
+            ctx.fillStyle = '#c4c0b8'; ctx.fillRect(0, 0, 512, 18); ctx.fillRect(0, 110, 512, 18);
+            ctx.fillStyle = '#27272a';
+            for (let x = 24; x < 512; x += 42) {
+                ctx.beginPath(); ctx.arc(x, 82, 10, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(x, 56, 6, 0, Math.PI * 2); ctx.fill();
+                ctx.fillRect(x - 3, 34, 6, 22);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3, 1);
+            return tex;
+        }
+
+        function setAutoFitFont(ctx, text, initialSize, maxWidth, fontFamily) {
+            let size = initialSize;
+            ctx.font = `bold ${size}px ${fontFamily}`;
+            while (ctx.measureText(text).width > maxWidth && size > 18) {
+                size -= 2;
+                ctx.font = `bold ${size}px ${fontFamily}`;
+            }
+            return size;
+        }
+
+        function makeCenteredSignboard(w, h, bgHex, mainTitle, subTitle, textHex, borderHex) {
+            const c = document.createElement('canvas');
+            c.width = 1400; c.height = 360;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 1400, 360);
+            ctx.strokeStyle = borderHex; ctx.lineWidth = 14;
+            ctx.strokeRect(20, 20, 1360, 320);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 4;
+            ctx.strokeRect(38, 38, 1324, 284);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const maxTextWidth = 1180;
+
+            if (subTitle) {
+                ctx.fillStyle = borderHex;
+                setAutoFitFont(ctx, mainTitle, 68, maxTextWidth, '"Malgun Gothic", sans-serif');
+                ctx.fillText(mainTitle, 700, 135);
+
+                ctx.fillStyle = textHex;
+                setAutoFitFont(ctx, subTitle, 38, maxTextWidth, '"Malgun Gothic", sans-serif');
+                ctx.fillText(subTitle, 700, 235);
+            } else {
+                ctx.fillStyle = borderHex;
+                setAutoFitFont(ctx, mainTitle, 72, maxTextWidth, '"Malgun Gothic", sans-serif');
+                ctx.fillText(mainTitle, 700, 180);
+            }
+            return new THREE.Mesh(
+                new THREE.PlaneGeometry(w, h),
+                new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })
+            );
+        }
+
+        // =========================================================================
+        // 2. 야외·1층(좌/우)·2층(좌/우) 실제 유물 12선 데이터
+        // =========================================================================
+        const artifactsData = [
+            {
+                id: 0, room: "야외 정원 (성덕대왕신종각)", floorY: 0,
+                title: "성덕대왕신종 (에밀레종)", era: "통일신라 (771년) · 국보 제29호",
+                position: { x: 20, y: 0, z: 34 }, rotationY: -0.5, color: 0xb45309,
+                desc: "박물관 야외 소나무 정원의 한옥 종각 안에 걸려 있는 우리나라 최대의 범종이에요. 높이 3.75미터, 무게 18.9톤에 달하며, 종 맨 위의 대나무 모양 음통과 바닥의 울림통 덕분에 한 번 치면 3분 넘게 깊고 신비로운 소리가 울려 퍼집니다.",
+                point: "💡 관찰 포인트: 종 몸체에 정교하게 새겨진 하늘을 나는 천사(비천상) 무늬와 연꽃무늬를 자세히 살펴보세요!", imageUrl: "1.jpg"
+            },
+            {
+                id: 1, room: "1층 제1전시실 (신라의 건국과 성장)", floorY: 0,
+                title: "빗살무늬토기", era: "신석기시대 · 제1전시실",
+                position: { x: -18, y: 0, z: -2 }, rotationY: Math.PI / 2, color: 0x92400e,
+                desc: "제1전시실 도입부에서 만나는 신석기시대의 대표적인 토기예요. 뾰족한 바닥을 모래나 흙에 꽂아 두고 사용했으며, 그릇 표면 전체에 생선뼈 모양의 빗살무늬가 촘촘하게 새겨져 있습니다.",
+                point: "💡 관찰 포인트: 뾰족한 바닥을 세우기 위해 검은색 철제 삼발이 받침대가 받치고 있는 모습을 확인해 보세요!", imageUrl: "2.jpg"
+            },
+            {
+                id: 2, room: "1층 제1전시실 (신라의 건국과 성장)", floorY: 0,
+                title: "간돌검·간돌살촉·가락바퀴", era: "청동기~초기철기 · 제1전시실",
+                position: { x: -25, y: 0, z: -10 }, rotationY: 0, color: 0xa8a29e,
+                desc: "신라의 모태인 사로국 사람들이 사용하던 정교한 돌검(마제석검)과 부채꼴 모양으로 펼쳐진 돌화살촉, 그리고 실을 뽑을 때 쓰던 둥근 가락바퀴(방추차)입니다.",
+                point: "💡 관찰 포인트: 검은색 전시 보드에 돌검들이 수직으로 나란히 세워져 있고 화살촉이 부채꼴로 배열된 모습을 살펴보세요!", imageUrl: "3.jpg"
+            },
+            {
+                id: 3, room: "1층 제1전시실 (신라의 건국과 성장)", floorY: 0,
+                title: "오리모양 토기 & 토우장식 장경호", era: "삼국시대 (신라) · 국보 제195호",
+                position: { x: -18, y: 0, z: -18 }, rotationY: Math.PI / 2, color: 0xd6d3d1,
+                desc: "하늘과 땅을 이어주는 새라고 믿었던 오리 모양의 토기와, 목이 긴 항아리에 개구리·뱀·가야금 타는 사람 등 작은 흙인형(토우)을 장식한 신라 토기의 걸작입니다.",
+                point: "💡 관찰 포인트: 진열장 뒤쪽 벽면을 가득 채운 '신라 토기 대형 격자 선반'의 웅장한 모습도 함께 감상해 보세요!", imageUrl: "4.jpg"
+            },
+            {
+                id: 4, room: "1층 제2전시실 (왕릉과 황금문화)", floorY: 0,
+                title: "천마총 금관", era: "신라 (5~6세기) · 국보 제188호",
+                position: { x: 18, y: 0, z: -2 }, rotationY: -Math.PI / 2, color: 0xfacc15,
+                desc: "경주 천마총에서 출토된 신라 왕의 황금 왕관이에요. 한자 '날 출(出)' 자 모양의 나뭇가지 장식 3단과 사슴뿔 장식 2개가 솟아 있으며, 수백 개의 금빛 달개와 58개의 푸른 곱은옥이 달려 있습니다.",
+                point: "💡 관찰 포인트: 어두운 전시실 핀조명 아래에서 가장 찬란하게 빛나는 황금의 나라 신라의 상징입니다!", imageUrl: "5.jpg"
+            },
+            {
+                id: 5, room: "1층 제2전시실 (왕릉과 황금문화)", floorY: 0,
+                title: "천마총 금제 허리띠", era: "신라 (5~6세기) · 국보 제190호",
+                position: { x: 25, y: 0, z: -10 }, rotationY: 0, color: 0xfbbf24,
+                desc: "신라 임금님이 금관과 함께 허리에 착용했던 황금 허리띠예요. 아래쪽으로 물고기, 주머니, 곱은옥, 숫돌 모양 등 17줄의 황금 드리개가 화려하게 매달려 있습니다.",
+                point: "💡 관찰 포인트: 허리띠 아래로 길게 늘어진 작은 황금 장식들 중에서 물고기 모양과 곱은옥을 찾아보세요!", imageUrl: "6.jpg"
+            },
+            {
+                id: 6, room: "1층 제2전시실 (왕릉과 황금문화)", floorY: 0,
+                title: "신라 철제 판갑옷과 목가리개", era: "삼국시대 (신라 4~5세기) · 제2전시실",
+                position: { x: 18, y: 0, z: -18 }, rotationY: -Math.PI / 2, color: 0x78350f,
+                desc: "여러 장의 쇠판을 못으로 이어 붙여 만든 신라 무사의 강철 갑옷(판갑)과 목을 보호하는 목가리개(경갑)예요. 황금 문화의 이면에 있었던 신라의 강력한 철기 군사력을 보여줍니다.",
+                point: "💡 관찰 포인트: 몸통 갑옷 위쪽에 넓은 투구처럼 세트로 맞춰진 철제 목가리개의 튼튼한 구조를 확인해 보세요!", imageUrl: "7.jpg"
+            },
+            {
+                id: 7, room: "1층 제2전시실 (왕릉과 황금문화)", floorY: 0,
+                title: "금령총 기마인물형 토기 & 고분 부장품", era: "신라 (6세기경) · 국보 제91호",
+                position: { x: 25, y: 0, z: -20 }, rotationY: 0, color: 0x94a3b8,
+                desc: "말을 탄 신라 귀족의 모습을 그대로 본뜬 토기 주전자와, 나무 덧널무덤(목곽) 속에서 출토된 은제 합·청동 그릇·유리구슬 목걸이 세트입니다.",
+                point: "💡 관찰 포인트: 당시 신라 사람들이 말 안장과 발걸이를 어떻게 꾸몄는지 사진처럼 생생하게 알 수 있어요!", imageUrl: "8.jpg"
+            },
+            {
+                id: 8, room: "2층 제3전시실 (신라미술관)", floorY: 6.5,
+                title: "얼굴무늬 수막새 (신라의 미소)", era: "신라 (7세기경) · 보물 제2010호",
+                position: { x: -18, y: 6.5, z: -6 }, rotationY: Math.PI / 2, color: 0xcbd5e1,
+                desc: "1층 로비의 중앙 계단을 올라오면 만나는 2층 신라미술관의 대표 보물이에요! 틀로 찍지 않고 장인이 손으로 직접 흙을 빚어 만든 은은하고 따뜻한 미소가 일품인 지붕 기와입니다.",
+                point: "💡 관찰 포인트: 오른쪽 아래 귀퉁이가 살짝 깨져 있어도 세상에 단 하나뿐인 정겨운 미소를 간직하고 있어요!", imageUrl: "9.jpg"
+            },
+            {
+                id: 9, room: "2층 제3전시실 (신라미술관)", floorY: 6.5,
+                title: "백률사 금동약사여래입상 & 이차돈 순교비", era: "통일신라 (8~9세기) · 국보 제28호",
+                position: { x: -18, y: 6.5, z: -16 }, rotationY: Math.PI / 2, color: 0xeab308,
+                desc: "병과 아픔을 고쳐주는 높이 1.77미터의 대형 금동약사여래입상과, 불교 공인을 위해 순교한 이차돈의 이야기를 그림으로 조각한 6각 돌기둥(이차돈 순교비)입니다.",
+                point: "💡 관찰 포인트: 2층 유리 난간 너머로 1층 로비를 내려다보고, 통일신라 불교 조각의 정교함도 함께 감상해 보세요!", imageUrl: "10.jpg"
+            },
+            {
+                id: 10, room: "2층 제4전시실 (월지관)", floorY: 6.5,
+                title: "월지 출토 금동불입상 4구", era: "통일신라 · 월지관 핵심 전시",
+                position: { x: 18, y: 6.5, z: -6 }, rotationY: -Math.PI / 2, color: 0xd97706,
+                desc: "신라 왕궁의 연못이었던 월지(동궁과 월지)에서 출토된 4구의 황금빛 불상이에요. 계단식 단상 위에 연꽃 대좌를 밟고 나란히 서 있습니다.",
+                point: "💡 관찰 포인트: 궁궐 연못에서 출토된 통일신라 불교 조각의 정교함과 황금빛 미소를 확인해 보세요!", imageUrl: "11.jpg"
+            },
+            {
+                id: 11, room: "2층 제4전시실 (월지관)", floorY: 6.5,
+                title: "월지 출토 주령구 (14면체 주사위) & 금동판불", era: "통일신라 (8세기) · 보물 제1475호",
+                position: { x: 18, y: 6.5, z: -16 }, rotationY: -Math.PI / 2, color: 0xf59e0b,
+                desc: "월지 연못 진흙 속에서 발견된 신라 귀족들의 14면체 참나무 놀이 주사위(주령구)와, 얇은 금동판 위에 부처님과 연꽃 덩굴무늬를 입체적으로 조각한 금동삼존판불입니다.",
+                point: "💡 관찰 포인트: '소리 없이 춤추기', '시 한 수 읊기' 등 유쾌한 벌칙이 적힌 1,300년 전 신라의 주사위 놀이를 상상해 보세요!", imageUrl: "12.jpg"
+            }
+        ];
+
+        const visitedStamps = new Set();
+        const panelMeshes = {};
+        const showcasePhotoMeshes = {}; // 유리 진열장 내부 실물 사진 입간판 메쉬
+
+        // =========================================================================
+        // [핵심 요청사항 1 완벽 구현!] 사진을 업로드하면 '예쁜 박물관 공식 골드 프레임 + 벨벳 매트 + 유물 명패 액자'로 자동 가공하는 엔진!
+        // =========================================================================
+        function processUploadedPhotoToMuseumFrame(rawImageElement, item) {
+            const c = document.createElement('canvas');
+            c.width = 900; c.height = 1120;
+            const ctx = c.getContext('2d');
+
+            // 1) 다크 차콜 벨벳 배경 + 은은한 스포트라이트 후광 그라데이션
+            const bgGrad = ctx.createRadialGradient(450, 480, 50, 450, 480, 580);
+            bgGrad.addColorStop(0, '#2a2723');
+            bgGrad.addColorStop(1, '#121214');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, 900, 1120);
+
+            // 2) 외곽 중후한 골드/브론즈 이중 프레임 장식
+            ctx.strokeStyle = '#d97706'; ctx.lineWidth = 14;
+            ctx.strokeRect(18, 18, 864, 1084);
+            ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 3;
+            ctx.strokeRect(34, 34, 832, 1052);
+
+            // 3) 상단 국립경주박물관 전시실 헤더 바
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+            ctx.fillRect(54, 52, 792, 62);
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fbbf24';
+            setAutoFitFont(ctx, `🏛️ 국립경주박물관 · ${item.room}`, 27, 750, '"Malgun Gothic", sans-serif');
+            ctx.fillText(`🏛️ 국립경주박물관 · ${item.room}`, 450, 83);
+
+            // 4) 중앙 실물 사진 영역 (x: 65, y: 135, 폭: 770, 높이: 720) -> 사진 비율을 찌그러뜨리지 않고 예쁘게 맞춤!
+            const boxX = 65, boxY = 135, boxW = 770, boxH = 720;
+            // 사진 뒤쪽 어두운 매트 보드 & 입체 그림자
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(boxX, boxY, boxW, boxH);
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)'; ctx.lineWidth = 3;
+            ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+            if (rawImageElement) {
+                const imgRatio = rawImageElement.width / rawImageElement.height;
+                const boxRatio = boxW / boxH;
+                let drawW, drawH;
+                if (imgRatio > boxRatio) {
+                    drawW = boxW - 24;
+                    drawH = drawW / imgRatio;
+                } else {
+                    drawH = boxH - 24;
+                    drawW = drawH * imgRatio;
+                }
+                const drawX = boxX + (boxW - drawW) / 2;
+                const drawY = boxY + (boxH - drawH) / 2;
+
+                // 사진 주변 부드러운 그림자 효과
+                ctx.save();
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+                ctx.shadowBlur = 24;
+                ctx.drawImage(rawImageElement, drawX, drawY, drawW, drawH);
+                ctx.restore();
+
+                // 사진 테두리 얇은 금선 마감
+                ctx.strokeStyle = 'rgba(253, 230, 138, 0.6)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(drawX, drawY, drawW, drawH);
+            }
+
+            // 5) 하단 고급 유물 명패(Museum Caption Plaque)
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(65, 880, 770, 175);
+            ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3;
+            ctx.strokeRect(65, 880, 770, 175);
+
+            ctx.fillStyle = '#ffffff';
+            setAutoFitFont(ctx, item.title, 44, 720, '"Malgun Gothic", sans-serif');
+            ctx.fillText(item.title, 450, 938);
+
+            ctx.fillStyle = '#fbbf24';
+            setAutoFitFont(ctx, item.era, 27, 720, '"Malgun Gothic", sans-serif');
+            ctx.fillText(item.era, 450, 1005);
+
+            return c.toDataURL('image/jpeg', 0.92);
+        }
+
+        // 사진 등록 전에도 각 유물의 실제 모습을 정교한 일러스트로 그려넣은 기본 박물관 액자 생성기!
+        function createDefaultIllustratedPoster(item) {
+            const c = document.createElement('canvas'); c.width = 600; c.height = 560;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(300, 280, 20, 300, 280, 300);
+            g.addColorStop(0, '#2c2520'); g.addColorStop(1, '#09090b');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 600, 560);
+
+            ctx.save();
+            ctx.translate(300, 290);
+            ctx.fillStyle = '#' + item.color.toString(16).padStart(6, '0');
+            ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 4;
+
+            if (item.id === 0) { // 에밀레종
+                ctx.fillRect(-18, -190, 36, 45);
+                ctx.beginPath(); ctx.moveTo(-70, -145); ctx.lineTo(70, -145);
+                ctx.quadraticCurveTo(125, 10, 135, 145); ctx.lineTo(-135, 145);
+                ctx.quadraticCurveTo(-125, 10, -70, -145); ctx.fill(); ctx.stroke();
+            } else if (item.id === 1) { // 빗살무늬토기 & 삼발이
+                ctx.beginPath(); ctx.moveTo(-95, -130); ctx.lineTo(95, -130);
+                ctx.quadraticCurveTo(85, 40, 0, 125); ctx.quadraticCurveTo(-85, 40, -95, -130); ctx.fill(); ctx.stroke();
+                ctx.strokeStyle = '#18181b'; ctx.lineWidth = 8;
+                ctx.beginPath(); ctx.moveTo(-65, 50); ctx.lineTo(-85, 165); ctx.moveTo(65, 50); ctx.lineTo(85, 165); ctx.moveTo(0, 65); ctx.lineTo(0, 170); ctx.stroke();
+            } else if (item.id === 2) { // 간돌검과 화살촉
+                [-140, -90, -40, 10, 60, 110].forEach((x, idx) => {
+                    const h = 150 - (idx % 2) * 35;
+                    ctx.beginPath(); ctx.moveTo(x, -h); ctx.lineTo(x + 14, 10); ctx.lineTo(x - 14, 10); ctx.closePath(); ctx.fill();
+                    ctx.fillRect(x - 8, 10, 16, 35);
+                });
+                [-80, 0, 80].forEach(x => { ctx.beginPath(); ctx.arc(x, 115, 28, 0, Math.PI * 2); ctx.fill(); });
+            } else if (item.id === 4) { // 천마총 금관
+                ctx.fillRect(-135, 55, 270, 50);
+                [-90, 0, 90].forEach(x => {
+                    ctx.fillRect(x - 14, -145, 28, 200);
+                    ctx.fillRect(x - 45, -95, 90, 22);
+                    ctx.fillRect(x - 40, -30, 80, 22);
+                });
+                ctx.fillStyle = '#10b981';
+                [-90, -45, 0, 45, 90].forEach(x => { ctx.beginPath(); ctx.arc(x, 80, 10, 0, Math.PI * 2); ctx.fill(); });
+            } else if (item.id === 6) { // 판갑옷과 목가리개
+                [-85, 85].forEach(x => {
+                    ctx.fillRect(x - 55, -20, 110, 145); ctx.strokeRect(x - 55, -20, 110, 145);
+                    ctx.beginPath(); ctx.moveTo(x - 65, -110); ctx.lineTo(x + 65, -110); ctx.lineTo(x + 45, -40); ctx.lineTo(x - 45, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
+                });
+            } else if (item.id === 8) { // 얼굴무늬 수막새
+                ctx.beginPath(); ctx.arc(0, 0, 140, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 7;
+                ctx.beginPath(); ctx.arc(-48, -25, 24, Math.PI, 0); ctx.stroke();
+                ctx.beginPath(); ctx.arc(48, -25, 24, Math.PI, 0); ctx.stroke();
+                ctx.beginPath(); ctx.arc(0, 40, 42, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+            } else {
+                ctx.beginPath(); ctx.arc(0, -10, 115, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+            ctx.restore();
+            return processUploadedPhotoToMuseumFrame(c, item);
+        }
+
+        artifactsData.forEach(item => {
+            const saved = localStorage.getItem('gyeongju_v7_img_' + item.id);
+            item.displayUrl = saved ? saved : createDefaultIllustratedPoster(item);
+        });
+
+        // =========================================================================
+        // [핵심 요청사항 2 완벽 구현!] 각 유물 12점을 실제 사진과 최대한 똑같은 3D 실물 모형으로 조각하는 함수!
+        // =========================================================================
+        function buildRealisticArtifact3D(item) {
+            const g = new THREE.Group();
+
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 });
+            const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.75, roughness: 0.35 });
+            const jadeMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.2 });
+            const potteryMat = new THREE.MeshStandardMaterial({ color: 0x9a7b56, roughness: 0.75 });
+            const grayPotMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.65 });
+            const ironMat = new THREE.MeshStandardMaterial({ color: 0x78350f, metalness: 0.5, roughness: 0.7 });
+            const darkStandMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.6, roughness: 0.3 });
+
+            if (item.id === 0) {
+                // ① 성덕대왕신종 (에밀레종): 종 몸체 + 상하 문양 띠 + 당좌(연꽃) + 용뉴·음통
+                const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 1.8, 28, 1, true), bronzeMat);
+                bellBody.position.y = 0.9; g.add(bellBody);
+                const bellTop = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), bronzeMat);
+                bellTop.position.y = 1.8; g.add(bellTop);
+                const eumtong = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.55, 12), bronzeMat);
+                eumtong.position.set(0.12, 2.25, 0); g.add(eumtong);
+                const dragonLoop = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 10, 20), bronzeMat);
+                dragonLoop.position.set(-0.08, 2.15, 0); g.add(dragonLoop);
+                const dangjwa = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 16), goldMat);
+                dangjwa.rotation.x = Math.PI / 2; dangjwa.position.set(0, 0.65, 0.78); g.add(dangjwa);
+            }
+            else if (item.id === 1) {
+                // ② 빗살무늬토기 (사진 4번 좌상단 완벽 재현: 뾰족한 바닥의 갈색 토기 + 검은색 철제 삼발이 스탠드!)
+                const combPot = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.08, 0.95, 24), potteryMat);
+                combPot.position.y = 0.62; g.add(combPot);
+                // 빗살 줄무늬 링 디테일
+                [0.4, 0.6, 0.8, 1.0].forEach(y => {
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12 + (y - 0.2) * 0.42, 0.012, 6, 24), new THREE.MeshBasicMaterial({ color: 0x5c4033 }));
+                    ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
+                });
+                // 검은색 철제 링 & 다리 3개 삼발이 받침대
+                const standRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 8, 24), darkStandMat);
+                standRing.rotation.x = Math.PI / 2; standRing.position.y = 0.48; g.add(standRing);
+                for (let a = 0; a < 3; a++) {
+                    const ang = (a * Math.PI * 2) / 3;
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.52, 8), darkStandMat);
+                    leg.position.set(Math.cos(ang) * 0.32, 0.24, Math.sin(ang) * 0.32);
+                    g.add(leg);
+                }
+            }
+            else if (item.id === 2) {
+                // ③ 간돌검·간돌살촉·가락바퀴 (사진 4번 우상단 완벽 재현: 수직 보드에 나란히 선 돌검 7자루 + 바닥 가락바퀴·화살촉!)
+                const backBoard = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 0.08), darkStandMat);
+                backBoard.position.set(0, 0.55, -0.35); g.add(backBoard);
+                conststoneMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 });
+                [-0.52, -0.35, -0.18, 0, 0.18, 0.35, 0.52].forEach((x, idx) => {
+                    const len = 0.55 - (idx % 3) * 0.1;
+                    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.045, len, 4), conststoneMat);
+                    blade.scale.z = 0.35; blade.position.set(x, 0.48 + len / 2, -0.29); g.add(blade);
+                    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.03), conststoneMat);
+                    hilt.position.set(x, 0.40, -0.29); g.add(hilt);
+                });
+                // 앞쪽 바닥 가락바퀴(도넛 원판) 5개 배치
+                [[-0.35, 0.15], [-0.15, 0.28], [0.1, 0.18], [0.35, 0.25], [0, 0.38]].forEach(([wx, wz]) => {
+                    const whorl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 16), potteryMat);
+                    whorl.position.set(wx, 0.05, wz); g.add(whorl);
+                });
+            }
+            else if (item.id === 3) {
+                // ④ 오리모양 토기 & 토우장식 장경호 (사진 5번 좌측의 오리토기 + 목 긴 항아리 세트)
+                // 좌측: 오리모양 토기
+                const duckFoot = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.25, 16), grayPotMat);
+                duckFoot.position.set(-0.32, 0.12, 0); g.add(duckFoot);
+                const duckBody = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), grayPotMat);
+                duckBody.scale.set(1.35, 0.85, 0.85); duckBody.position.set(-0.32, 0.35, 0); g.add(duckBody);
+                const duckNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.35, 12), grayPotMat);
+                duckNeck.position.set(-0.12, 0.55, 0); duckNeck.rotation.z = -0.35; g.add(duckNeck);
+                const duckHead = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), grayPotMat);
+                duckHead.scale.x = 1.5; duckHead.position.set(-0.04, 0.72, 0); g.add(duckHead);
+                // 우측: 토우장식 장경호(목 긴 항아리)
+                const jarBody = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 16), grayPotMat);
+                jarBody.position.set(0.32, 0.32, 0); g.add(jarBody);
+                const jarNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.38, 16), grayPotMat);
+                jarNeck.position.set(0.32, 0.68, 0); g.add(jarNeck);
+            }
+            else if (item.id === 4) {
+                // ⑤ 천마총 금관: 황금 대륜(머리띠) + 3개의 출(出)자 모양 3단 입식 + 푸른 곡옥과 금빛 달개!
+                const headband = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.16, 32, 1, true), goldMat);
+                headband.position.y = 0.25; g.add(headband);
+                [-0.32, 0, 0.32].forEach((x, idx) => {
+                    const zOff = idx === 1 ? 0.36 : 0.18;
+                    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.72, 0.02), goldMat);
+                    stem.position.set(x, 0.65, zOff); g.add(stem);
+                    // 출(出)자 가로 가지 3단
+                    [0.48, 0.68, 0.88].forEach(by => {
+                        const branch = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.055, 0.02), goldMat);
+                        branch.position.set(x, by, zOff); g.add(branch);
+                    });
+                });
+                // 아래로 늘어진 두 줄의 금빛 드리개(수하식)와 푸른 곱은옥
+                [-0.34, 0.34].forEach(x => {
+                    const pendant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.35, 8), goldMat);
+                    pendant.position.set(x, 0.08, 0.28); g.add(pendant);
+                });
+                for (let a = 0; a < 8; a++) {
+                    const ang = (a * Math.PI * 2) / 8;
+                    const jade = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), jadeMat);
+                    jade.position.set(Math.cos(ang) * 0.4, 0.25, Math.sin(ang) * 0.4);
+                    g.add(jade);
+                }
+            }
+            else if (item.id === 5) {
+                // ⑥ 천마총 금제 허리띠: 수평 황금 과판 띠 + 아래로 길게 매달린 9줄의 황금 드리개(물고기·곡옥)
+                const beltBar = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.04), goldMat);
+                beltBar.position.y = 0.88; g.add(beltBar);
+                for (let i = -4; i <= 4; i++) {
+                    const x = i * 0.13;
+                    const len = 0.38 + (Math.abs(i) % 2) * 0.22;
+                    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 6), goldMat);
+                    chain.position.set(x, 0.83 - len / 2, 0); g.add(chain);
+                    const ornament = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), i % 3 === 0 ? jadeMat : goldMat);
+                    ornament.scale.y = 1.4;
+                    ornament.position.set(x, 0.83 - len - 0.04, 0); g.add(ornament);
+                }
+            }
+            else if (item.id === 6) {
+                // ⑦ 신라 철제 판갑옷과 목가리개 (사진 4번 좌하단 완벽 재현: 나란히 서 있는 2벌의 강철 갑옷 몸통 + 위쪽 목가리개!)
+                [-0.36, 0.36].forEach((x, idx) => {
+                    const h = idx === 0 ? 0.58 : 0.52;
+                    // 몸통 판갑옷
+                    const cuirass = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, h, 16, 1, true), ironMat);
+                    cuirass.position.set(x, 0.32, 0); g.add(cuirass);
+                    // 위쪽 넓은 목가리개(경갑)
+                    const neckGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.22, 16, 1, true, Math.PI * 0.7, Math.PI * 1.6), ironMat);
+                    neckGuard.position.set(x, 0.72, -0.02); g.add(neckGuard);
+                });
+            }
+            else if (item.id === 7) {
+                // ⑧ 금령총 기마인물형 토기: 바닥판 + 네 다리 말 + 말 가슴 대롱(주둥이) + 삼각모자 쓴 기수!
+                const basePlate = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.06, 0.38), grayPotMat);
+                basePlate.position.y = 0.03; g.add(basePlate);
+                [[-0.22, -0.1], [-0.22, 0.1], [0.22, -0.1], [0.22, 0.1]].forEach(([lx, lz]) => {
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.32, 8), grayPotMat);
+                    leg.position.set(lx, 0.2, lz); g.add(leg);
+                });
+                const horseBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.58, 16), grayPotMat);
+                horseBody.rotation.z = Math.PI / 2; horseBody.position.set(0, 0.42, 0); g.add(horseBody);
+                const horseNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, 0.35, 12), grayPotMat);
+                horseNeck.position.set(0.26, 0.62, 0); horseNeck.rotation.z = -0.45; g.add(horseNeck);
+                // 말 가슴 앞 물 따르는 주둥이(대롱)
+                const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.25, 8), grayPotMat);
+                spout.position.set(0.36, 0.48, 0); spout.rotation.z = -1.1; g.add(spout);
+                // 말 위에 앉은 신라 무사 & 고깔모자
+                const riderTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.28, 12), grayPotMat);
+                riderTorso.position.set(-0.04, 0.66, 0); g.add(riderTorso);
+                const riderHat = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 12), grayPotMat);
+                riderHat.position.set(-0.04, 0.92, 0); g.add(riderHat);
+            }
+            else if (item.id === 8) {
+                // ⑨ 얼굴무늬 수막새 (신라의 미소): 오른쪽 아래가 살짝 깨진 원형 기와 + 입체적인 눈·코·미소!
+                const tileDisk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.46, 0.46, 0.1, 32, 1, false, 0.25, Math.PI * 1.82),
+                    grayPotMat
+                );
+                tileDisk.rotation.x = Math.PI / 2; tileDisk.position.y = 0.52; g.add(tileDisk);
+                // 코, 양쪽 눈, 미소 입술 부조
+                const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.06), potteryMat);
+                nose.position.set(0, 0.54, 0.05); g.add(nose);
+                [-0.16, 0.16].forEach(ex => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), potteryMat);
+                    eye.scale.set(1.4, 0.6, 0.5); eye.position.set(ex, 0.62, 0.05); g.add(eye);
+                });
+                const smile = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 16, Math.PI), potteryMat);
+                smile.rotation.z = Math.PI; smile.position.set(0, 0.44, 0.05); g.add(smile);
+            }
+            else if (item.id === 9) {
+                // ⑩ 백률사 금동약사여래입상 & 이차돈 순교비(6각 돌기둥)
+                // 좌측: 금동약사여래입상
+                const lotusPed = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.18, 16), bronzeMat);
+                lotusPed.position.set(-0.28, 0.09, 0); g.add(lotusPed);
+                const buddhaBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.72, 16), goldMat);
+                buddhaBody.position.set(-0.28, 0.54, 0); g.add(buddhaBody);
+                const buddhaHead = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), goldMat);
+                buddhaHead.position.set(-0.28, 0.98, 0); g.add(buddhaHead);
+                // 우측: 6각 돌기둥 이차돈 순교비
+                const hexPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.88, 6), grayPotMat);
+                hexPillar.position.set(0.32, 0.44, 0); g.add(hexPillar);
+            }
+            else if (item.id === 10) {
+                // ⑪ 월지 출토 금동불입상 4구 (사진 7번 완벽 재현: 브라운 계단식 단상 위에 나란히 선 4구의 황금 불상!)
+                [-0.48, -0.16, 0.16, 0.48].forEach((x, idx) => {
+                    const isCenter = (idx === 1 || idx === 2);
+                    const standH = isCenter ? 0.18 : 0.28;
+                    const statH = isCenter ? 0.58 : 0.38;
+                    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.26, standH, 0.26), new THREE.MeshStandardMaterial({ color: 0x4a3b35 }));
+                    stand.position.set(x, standH / 2, 0); g.add(stand);
+                    const lotus = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.1, 12), idx === 1 ? potteryMat : grayPotMat);
+                    lotus.position.set(x, standH + 0.05, 0); g.add(lotus);
+                    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, statH, 12), goldMat);
+                    body.position.set(x, standH + 0.1 + statH / 2, 0); g.add(body);
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), goldMat);
+                    head.position.set(x, standH + 0.1 + statH + 0.06, 0); g.add(head);
+                    const halo = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.14, 16), goldMat);
+                    halo.position.set(x, standH + 0.1 + statH, -0.05); g.add(halo);
+                });
+            }
+            else {
+                // ⑫ 월지 출토 주령구(14면체 나무 주사위) & 금동삼존판불
+                // 좌측: 14면체 주령구 (육각면과 사각면이 깎인 다면체)
+                const dice = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.6 }));
+                dice.position.set(-0.32, 0.35, 0); g.add(dice);
+                // 우측: 금동삼존판불 (아치형 금동판 위에 부처님 3구 부조)
+                const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.68, 0.05), goldMat);
+                plaque.position.set(0.28, 0.38, 0); g.add(plaque);
+                [-0.14, 0, 0.14].forEach((bx, bi) => {
+                    const fig = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, bi === 1 ? 0.34 : 0.24, 10), bronzeMat);
+                    fig.position.set(0.28 + bx, 0.36, 0.04); g.add(fig);
+                });
+            }
+
+            return g;
+        }
+
+        // =========================================================================
+        // 3. Three.js 씬 & 1인칭 고정 시점 카메라
+        // =========================================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.FogExp2(0x9ecae1, 0.002);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.15, 500);
+        const player = {
+            x: 0,
+            y: 2.3,
+            z: 42,
+            floorY: 0,
+            yaw: 0,
+            pitch: 0.05
+        };
+
+        function syncCameraToPlayer() {
+            camera.position.set(player.x, player.y, player.z);
+            const lookDist = 10;
+            const lookX = player.x - Math.sin(player.yaw) * Math.cos(player.pitch) * lookDist;
+            const lookY = player.y + Math.sin(player.pitch) * lookDist;
+            const lookZ = player.z - Math.cos(player.yaw) * Math.cos(player.pitch) * lookDist;
+            camera.lookAt(lookX, lookY, lookZ);
+        }
+        syncCameraToPlayer();
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        let isDraggingLook = false;
+        let prevMouse = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', e => {
+            isDraggingLook = true;
+            prevMouse = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('pointermove', e => {
+            if (!isDraggingLook) return;
+            const dx = e.clientX - prevMouse.x;
+            const dy = e.clientY - prevMouse.y;
+            prevMouse = { x: e.clientX, y: e.clientY };
+            player.yaw += dx * 0.0045;
+            player.pitch = Math.max(-0.48, Math.min(0.55, player.pitch + dy * 0.0035));
+            syncCameraToPlayer();
+        });
+        window.addEventListener('pointerup', () => { isDraggingLook = false; });
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.82));
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.75);
+        sunLight.position.set(40, 80, 60);
+        scene.add(sunLight);
+
+        const fineHLogoTex = createFineHLogoTexture();
+        const giwaSlopeTex = createAuthenticGiwaSlopeTexture();
+        const dancheongEavesTex = createDancheongEavesTexture();
+        const stonePaverTex = createFineStonePaverTexture();
+        const marbleTex = createPolishedMarbleTexture();
+        const darkWoodTex = createDarkWoodFloorTexture();
+        const balustradeTex = createBalustradeTex();
+
+        const lobbyMuralMat = new THREE.MeshStandardMaterial({ map: createSillaHistoricalMuralTexture('lobby'), roughness: 0.45 });
+        const darkGalleryMuralMat = new THREE.MeshStandardMaterial({ map: createSillaHistoricalMuralTexture('dark'), roughness: 0.65 });
+
+        // [자연환경: 산맥, 구름, 잔디, 나무]
+        [[-140, -110, 95, 55, 0x2d5a27], [-60, -130, 110, 65, 0x3a6b33], [40, -125, 105, 60, 0x2d5a27], [130, -110, 95, 52, 0x3f7038], [-160, 10, 90, 48, 0x3a6b33], [160, 15, 95, 50, 0x2d5a27]].forEach(([mx, mz, r, h, col]) => {
+            const mt = new THREE.Mesh(new THREE.ConeGeometry(r, h, 24), new THREE.MeshStandardMaterial({ color: col, roughness: 0.95 }));
+            mt.position.set(mx, h / 2 - 2, mz); scene.add(mt);
+        });
+
+        function createCloud(cx, cy, cz, scale) {
+            const g = new THREE.Group();
+            const cMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0 });
+            [[0,0,0, 6], [-4.5,-0.8,1, 4.5], [4.5,-0.5,-1, 4.8], [1.5,2.2,1.5, 4.2], [-2,1.8,-1.5, 4.0]].forEach(([x,y,z,rad]) => {
+                const puff = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 12), cMat);
+                puff.position.set(x, y, z); puff.scale.y = 0.65; g.add(puff);
+            });
+            g.position.set(cx, cy, cz); g.scale.setScalar(scale); scene.add(g);
+        }
+        createCloud(-70, 58, -80, 1.8); createCloud(10, 65, -95, 2.2); createCloud(85, 55, -75, 1.6);
+
+        const grassGround = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x4d7c2b, roughness: 0.9 }));
+        grassGround.rotation.x = -Math.PI / 2; grassGround.position.y = -0.08; scene.add(grassGround);
+
+        const stonePlaza = new THREE.Mesh(new THREE.PlaneGeometry(56, 52), new THREE.MeshStandardMaterial({ map: stonePaverTex, roughness: 0.7 }));
+        stonePlaza.rotation.x = -Math.PI / 2; stonePlaza.position.set(0, 0, 38); scene.add(stonePlaza);
+
+        // 1층 실내 로비 바닥 정가운데 [Fine-H (주)파인에이치] 로고
+        const lobbyLogoFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(7.2, 0.03, 4.1),
+            new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.6, roughness: 0.3 })
+        );
+        lobbyLogoFrame.position.set(0, 0.025, 6.5);
+        scene.add(lobbyLogoFrame);
+
+        const lobbyLogoMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(6.9, 3.9),
+            new THREE.MeshBasicMaterial({ map: fineHLogoTex })
+        );
+        lobbyLogoMesh.rotation.x = -Math.PI / 2;
+        lobbyLogoMesh.position.set(0, 0.045, 6.5);
+        scene.add(lobbyLogoMesh);
+
+        function createNaturalTree(x, z, scale) {
+            const g = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 3.8, 10), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
+            trunk.position.y = 1.9; g.add(trunk);
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e6f1e, roughness: 0.85 });
+            [[0, 4.8, 0, 2.8], [-1.6, 4.2, 1.0, 2.2], [1.6, 4.4, -0.8, 2.3], [0, 6.2, -0.4, 2.4]].forEach(([lx, ly, lz, r]) => {
+                const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12), leafMat);
+                s.position.set(lx, ly, lz); s.scale.y = 0.8; g.add(s);
+            });
+            g.position.set(x, 0, z); g.scale.setScalar(scale || 1.0); scene.add(g);
+        }
+        [-30, -22, 22, 30].forEach(x => { [24, 36, 48].forEach(z => createNaturalTree(x, z, 1.1)); });
+        createNaturalTree(12.5, 20.5, 1.45);
+
+        // 야외 우측 성덕대왕신종 한옥 종각
+        const bellPav = new THREE.Group();
+        bellPav.position.set(20, 0, 34);
+        const pavBase = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.5, 8.5), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+        pavBase.position.y = 0.25; bellPav.add(pavBase);
+        [[-3.4,-3.4],[3.4,-3.4],[-3.4,3.4],[3.4,3.4]].forEach(([px,pz]) => {
+            const c = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 5.0, 12), new THREE.MeshStandardMaterial({ color: 0x7f1d1d }));
+            c.position.set(px, 2.5, pz); bellPav.add(c);
+        });
+        for (let t = 0; t < 8; t++) {
+            const w = 9.4 - t * 0.95;
+            const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, w), new THREE.MeshStandardMaterial({ map: giwaSlopeTex, roughness: 0.5 }));
+            slab.position.y = 5.15 + t * 0.24;
+            bellPav.add(slab);
+        }
+        scene.add(bellPav);
+
+        // =========================================================================
+        // 4. 본관 외관 파사드 & 전통 한옥 골기와 지붕
+        // =========================================================================
+        const extStoneMat = new THREE.MeshStandardMaterial({ color: 0xefede8, roughness: 0.45 });
+
+        [-28, -20, -12, -5.5, 5.5, 12, 20, 28].forEach(x => {
+            const basePed = new THREE.Mesh(new THREE.BoxGeometry(1.35, 3.2, 1.35), new THREE.MeshStandardMaterial({ color: 0xd6d3cd }));
+            basePed.position.set(x, 1.6, 15.2); scene.add(basePed);
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.58, 8.9, 24), extStoneMat);
+            col.position.set(x, 7.65, 15.2); scene.add(col);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.58, 0.5, 24), extStoneMat);
+            cap.position.set(x, 12.35, 15.2); scene.add(cap);
+        });
+
+        [-24, -16, -8.8, 8.8, 16, 24].forEach(x => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.3, 0.3), new THREE.MeshBasicMaterial({ map: balustradeTex }));
+            rail.position.set(x, 7.1, 15.2); scene.add(rail);
+        });
+
+        const mainHeader = new THREE.Mesh(new THREE.BoxGeometry(66, 1.2, 42.5), extStoneMat);
+        mainHeader.position.set(0, 13.2, -5.5); scene.add(mainHeader);
+
+        const dancheongEaves = new THREE.Mesh(
+            new THREE.BoxGeometry(67.2, 0.85, 43.6),
+            new THREE.MeshBasicMaterial({ map: dancheongEavesTex })
+        );
+        dancheongEaves.position.set(0, 14.15, -5.5);
+        scene.add(dancheongEaves);
+
+        const roofGroup = new THREE.Group();
+        roofGroup.position.set(0, 14.55, -5.5);
+        const solidGiwaMat = new THREE.MeshStandardMaterial({ map: giwaSlopeTex, roughness: 0.45 });
+        const ridgeStoneMat = new THREE.MeshStandardMaterial({ color: 0x2d3138, roughness: 0.4 });
+        const lightGiwaMat = new THREE.MeshStandardMaterial({ color: 0x737985, roughness: 0.4 });
+
+        for (let i = 0; i < 18; i++) {
+            const r = i / 17;
+            const w = 67.0 - r * 14.0;
+            const d = 43.4 - r * 40.4;
+            const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.36, d), solidGiwaMat);
+            slab.position.y = i * 0.25;
+            roofGroup.add(slab);
+        }
+
+        const dZ = 20.5;
+        const dY = 4.3;
+        const slopeLen = Math.hypot(dZ, dY);
+        const slopeAngle = Math.atan2(dY, dZ);
+
+        const frontSlopePlate = new THREE.Mesh(new THREE.BoxGeometry(62.0, 0.35, slopeLen), solidGiwaMat);
+        frontSlopePlate.position.set(0, 2.25, 11.45);
+        frontSlopePlate.rotation.x = slopeAngle;
+        roofGroup.add(frontSlopePlate);
+
+        const backSlopePlate = new THREE.Mesh(new THREE.BoxGeometry(62.0, 0.35, slopeLen), solidGiwaMat);
+        backSlopePlate.position.set(0, 2.25, -11.45);
+        backSlopePlate.rotation.x = -slopeAngle;
+        roofGroup.add(backSlopePlate);
+
+        const tileRibGeo = new THREE.CylinderGeometry(0.18, 0.20, slopeLen + 0.3, 12);
+        tileRibGeo.rotateX(Math.PI / 2);
+        const sumaksaeGeo = new THREE.CylinderGeometry(0.23, 0.23, 0.18, 16);
+        sumaksaeGeo.rotateX(Math.PI / 2);
+
+        for (let x = -30.4; x <= 30.4; x += 1.12) {
+            const rib = new THREE.Mesh(tileRibGeo, lightGiwaMat);
+            rib.position.set(x, 2.42, 11.45);
+            rib.rotation.x = slopeAngle;
+            roofGroup.add(rib);
+
+            const cap = new THREE.Mesh(sumaksaeGeo, ridgeStoneMat);
+            cap.position.set(x, 0.25, 21.75);
+            cap.rotation.x = slopeAngle;
+            roofGroup.add(cap);
+        }
+
+        const mainRidge = new THREE.Mesh(new THREE.BoxGeometry(54.0, 0.95, 1.5), ridgeStoneMat);
+        mainRidge.position.y = 4.65;
+        roofGroup.add(mainRidge);
+
+        [-27.0, 27.0].forEach(rx => {
+            const chwidou = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.5, 1.8), ridgeStoneMat);
+            chwidou.position.set(rx, 5.0, 0);
+            roofGroup.add(chwidou);
+        });
+
+        const spireBase = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 2.0), extStoneMat);
+        spireBase.position.set(0, 5.2, 0); roofGroup.add(spireBase);
+        const spirePole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, 4.4, 16), new THREE.MeshStandardMaterial({ color: 0x3f3f46, metalness: 0.8 }));
+        spirePole.position.set(0, 7.4, 0); roofGroup.add(spirePole);
+        for (let i = 0; i < 7; i++) {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55 - i * 0.045, 0.06, 8, 16), new THREE.MeshStandardMaterial({ color: 0x52525b, metalness: 0.8 }));
+            ring.rotation.x = Math.PI / 2; ring.position.set(0, 5.8 + i * 0.5, 0);
+            roofGroup.add(ring);
+        }
+        scene.add(roofGroup);
+
+        const mainEntranceSign = makeCenteredSignboard(11.0, 2.2, '#0f172a', '국 립 경 주 박 물 관', 'GYEONGJU NATIONAL MUSEUM', '#e2e8f0', '#fbbf24');
+        mainEntranceSign.position.set(0, 6.2, 15.85); scene.add(mainEntranceSign);
+
+        const entranceSubSign = makeCenteredSignboard(8.2, 1.1, '#1e293b', '⬆️ 정문 입구 (안으로 걸어 들어오세요)', '', '#ffffff', '#38bdf8');
+        entranceSubSign.position.set(0, 4.3, 14.45); scene.add(entranceSubSign);
+
+        // =========================================================================
+        // 5. 실내 벽면 시공
+        // =========================================================================
+        const floor1FLobby = new THREE.Mesh(new THREE.PlaneGeometry(20, 40), new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.25 }));
+        floor1FLobby.rotation.x = -Math.PI / 2; floor1FLobby.position.set(0, 0.02, -6); scene.add(floor1FLobby);
+
+        const floor1FLeft = new THREE.Mesh(new THREE.PlaneGeometry(22, 40), new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.35 }));
+        floor1FLeft.rotation.x = -Math.PI / 2; floor1FLeft.position.set(-21, 0.02, -6); scene.add(floor1FLeft);
+
+        const floor1FRight = new THREE.Mesh(new THREE.PlaneGeometry(22, 40), new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.35 }));
+        floor1FRight.rotation.x = -Math.PI / 2; floor1FRight.position.set(21, 0.02, -6); scene.add(floor1FRight);
+
+        const wallNorth = new THREE.Mesh(new THREE.BoxGeometry(64, 13.5, 0.8), darkGalleryMuralMat);
+        wallNorth.position.set(0, 6.75, -26); scene.add(wallNorth);
+        const wallWest = new THREE.Mesh(new THREE.BoxGeometry(0.8, 13.5, 40), darkGalleryMuralMat);
+        wallWest.position.set(-32, 6.75, -6); scene.add(wallWest);
+        const wallEast = new THREE.Mesh(new THREE.BoxGeometry(0.8, 13.5, 40), darkGalleryMuralMat);
+        wallEast.position.set(32, 6.75, -6); scene.add(wallEast);
+
+        const wallSouthL = new THREE.Mesh(new THREE.BoxGeometry(27, 13.5, 0.8), lobbyMuralMat);
+        wallSouthL.position.set(-18.5, 6.75, 14); scene.add(wallSouthL);
+        const wallSouthR = new THREE.Mesh(new THREE.BoxGeometry(27, 13.5, 0.8), lobbyMuralMat);
+        wallSouthR.position.set(18.5, 6.75, 14); scene.add(wallSouthR);
+        const wallSouthTop = new THREE.Mesh(new THREE.BoxGeometry(10, 8.8, 0.8), lobbyMuralMat);
+        wallSouthTop.position.set(0, 9.1, 14); scene.add(wallSouthTop);
+
+        const fullCeiling = new THREE.Mesh(new THREE.BoxGeometry(64, 0.5, 40), new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.8 }));
+        fullCeiling.position.set(0, 13.4, -6); scene.add(fullCeiling);
+        const lobbyCoffer = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 22), new THREE.MeshStandardMaterial({ color: 0x9a6b3e }));
+        lobbyCoffer.position.set(0, 13.0, -4); scene.add(lobbyCoffer);
+
+        const woodTrimMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.5 });
+
+        function createPartitionWallWithDoor(xPos, floorY, roomTitle, subText, titleColor) {
+            const wFront = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.4, 15), lobbyMuralMat);
+            wFront.position.set(xPos, floorY + 3.2, 6.5); scene.add(wFront);
+            const wBack = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.4, 19), lobbyMuralMat);
+            wBack.position.set(xPos, floorY + 3.2, -16.5); scene.add(wBack);
+            const wHeader = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.2, 6), lobbyMuralMat);
+            wHeader.position.set(xPos, floorY + 5.3, -4); scene.add(wHeader);
+
+            const innerOffset = xPos < 0 ? -0.32 : 0.32;
+            const innerRotY = xPos < 0 ? -Math.PI / 2 : Math.PI / 2;
+            const innerFront = new THREE.Mesh(new THREE.PlaneGeometry(15, 6.4), darkGalleryMuralMat);
+            innerFront.position.set(xPos + innerOffset, floorY + 3.2, 6.5); innerFront.rotation.y = innerRotY; scene.add(innerFront);
+            const innerBack = new THREE.Mesh(new THREE.PlaneGeometry(19, 6.4), darkGalleryMuralMat);
+            innerBack.position.set(xPos + innerOffset, floorY + 3.2, -16.5); innerBack.rotation.y = innerRotY; scene.add(innerBack);
+
+            const baseboard = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.35, 40), woodTrimMat);
+            baseboard.position.set(xPos, floorY + 0.18, -6); scene.add(baseboard);
+            const crownMolding = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.25, 40), woodTrimMat);
+            crownMolding.position.set(xPos, floorY + 6.2, -6); scene.add(crownMolding);
+
+            const lobbyOffset = xPos < 0 ? 0.34 : -0.34;
+            const lobbyRotY = xPos < 0 ? Math.PI / 2 : -Math.PI / 2;
+            const signLobbySide = makeCenteredSignboard(5.8, 1.35, '#141417', roomTitle, subText, '#e4e4e7', titleColor);
+            signLobbySide.position.set(xPos + lobbyOffset, floorY + 4.9, -4);
+            signLobbySide.rotation.y = lobbyRotY;
+            scene.add(signLobbySide);
+
+            const signRoomSide = makeCenteredSignboard(5.8, 1.35, '#141417', '◀ 중앙 홀로 나가는 문', 'Exit to Central Hall', '#e4e4e7', '#fbbf24');
+            signRoomSide.position.set(xPos + innerOffset, floorY + 4.9, -4);
+            signRoomSide.rotation.y = innerRotY;
+            scene.add(signRoomSide);
+        }
+
+        createPartitionWallWithDoor(-10, 0, "1F 제1전시실 : 신라의 건국과 성장", "신석기 토기 · 청동기 석검 · 대형 토기 선반", "#fbbf24");
+        createPartitionWallWithDoor(10, 0, "1F 제2전시실 : 왕릉과 황금문화", "천마총 금관 · 황금 허리띠 · 철제 갑옷", "#facc15");
+        createPartitionWallWithDoor(-10, 6.5, "2F 제3전시실 : 신라미술관", "얼굴무늬 수막새(신라의 미소) · 금동약사여래입상", "#38bdf8");
+        createPartitionWallWithDoor(10, 6.5, "2F 제4전시실 : 월지관 (궁궐미술)", "동궁과 월지 금동불상 4구 · 14면체 주사위 주령구", "#34d399");
+
+        const slab2FLeft = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 40), new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.35 }));
+        slab2FLeft.position.set(-21, 6.3, -6); scene.add(slab2FLeft);
+        const slab2FRight = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 40), new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.35 }));
+        slab2FRight.position.set(21, 6.3, -6); scene.add(slab2FRight);
+
+        const bridge2FNorth = new THREE.Mesh(new THREE.BoxGeometry(20, 0.4, 13), new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.25 }));
+        bridge2FNorth.position.set(0, 6.3, -19.5); scene.add(bridge2FNorth);
+        const bridge2FLeftWalk = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.4, 15), new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.25 }));
+        bridge2FLeftWalk.position.set(-6.75, 6.3, -5.5); scene.add(bridge2FLeftWalk);
+        const bridge2FRightWalk = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.4, 15), new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.25 }));
+        bridge2FRightWalk.position.set(6.75, 6.3, -5.5); scene.add(bridge2FRightWalk);
+
+        const railWoodMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.4 });
+        const railMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 });
+        const railGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.38, roughness: 0.05, side: THREE.DoubleSide });
+
+        function buildSafetyRailing(x1, z1, x2, z2, floorY) {
+            const length = Math.hypot(x2 - x1, z2 - z1);
+            const midX = (x1 + x2) / 2;
+            const midZ = (z1 + z2) / 2;
+            const angleY = Math.atan2(x2 - x1, z2 - z1);
+
+            const rGroup = new THREE.Group();
+            rGroup.position.set(midX, floorY, midZ);
+            rGroup.rotation.y = angleY;
+
+            const curb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, length), railMetalMat);
+            curb.position.y = 0.08;
+            rGroup.add(curb);
+
+            const glass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, length - 0.1), railGlassMat);
+            glass.position.y = 0.6;
+            rGroup.add(glass);
+
+            const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, length + 0.16), railWoodMat);
+            topBar.position.y = 1.12;
+            rGroup.add(topBar);
+
+            const numPosts = Math.max(2, Math.floor(length / 2.2) + 1);
+            for (let i = 0; i < numPosts; i++) {
+                const pz = -length / 2 + (i * length) / (numPosts - 1);
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.12, 0.16), railWoodMat);
+                post.position.set(0, 0.56, pz);
+                rGroup.add(post);
+            }
+            scene.add(rGroup);
+        }
+
+        buildSafetyRailing(-3.45, -13.0, -3.45, 2.0, 6.5);
+        buildSafetyRailing(-9.8, 2.0, -3.45, 2.0, 6.5);
+        buildSafetyRailing(3.45, -13.0, 3.45, 2.0, 6.5);
+        buildSafetyRailing(3.45, 2.0, 9.8, 2.0, 6.5);
+
+        // =========================================================================
+        // 6. 중앙 계단 시공
+        // =========================================================================
+        const stairClickObjects = [];
+        const indoorStairs = new THREE.Group();
+
+        for (let i = 0; i < 20; i++) {
+            const stepTopY = ((i + 1) / 20) * 6.48;
+            const zPos = -1.2 - i * 0.6;
+            const step = new THREE.Mesh(
+                new THREE.BoxGeometry(6.6, 0.36, 0.64),
+                new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xe5e0d5 : 0xd4cdc0, roughness: 0.3 })
+            );
+            step.position.set(0, stepTopY - 0.18, zPos);
+            step.userData = { isStair: true };
+            indoorStairs.add(step);
+            stairClickObjects.push(step);
+
+            const carpet = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 0.37, 0.65),
+                new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.8 })
+            );
+            carpet.position.set(0, stepTopY - 0.175, zPos);
+            carpet.userData = { isStair: true };
+            indoorStairs.add(carpet);
+            stairClickObjects.push(carpet);
+        }
+
+        [-3.45, 3.45].forEach(x => {
+            const slopeRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 13.6), railWoodMat);
+            slopeRail.position.set(x, 3.25 + 1.05, -7.0);
+            slopeRail.rotation.x = Math.atan2(6.5, 12.0);
+            slopeRail.userData = { isStair: true };
+            indoorStairs.add(slopeRail);
+            stairClickObjects.push(slopeRail);
+
+            for (let p = 0; p <= 4; p++) {
+                const ratio = p / 4;
+                const postZ = -1.2 - ratio * 11.8;
+                const postBaseY = ratio * 6.5;
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.08, 0.14), railWoodMat);
+                post.position.set(x, postBaseY + 0.54, postZ);
+                indoorStairs.add(post);
+            }
+        });
+
+        const stairUpSign = makeCenteredSignboard(7.8, 1.35, '#0f172a', '🪜 2층 전시실 올라가는 중앙 계단', '계단으로 걸어가거나 마우스로 클릭하면 2층으로 올라갑니다', '#fde68a', '#38bdf8');
+        stairUpSign.position.set(0, 10.8, -2.5);
+        stairUpSign.userData = { isStair: true };
+        indoorStairs.add(stairUpSign);
+        stairClickObjects.push(stairUpSign);
+
+        const stairDownSign = makeCenteredSignboard(7.8, 1.35, '#0f172a', '🪜 1층 로비 내려가는 중앙 계단', '계단으로 걸어가거나 클릭하면 1층 로비로 내려갑니다', '#fde68a', '#fbbf24');
+        stairDownSign.position.set(0, 11.0, -12.5);
+        stairDownSign.rotation.y = Math.PI;
+        stairDownSign.userData = { isStair: true };
+        indoorStairs.add(stairDownSign);
+        stairClickObjects.push(stairDownSign);
+
+        scene.add(indoorStairs);
+
+        // 1층 제1전시실 안쪽 '신라 토기 대형 격자 선반'
+        const potteryShelf = new THREE.Group();
+        potteryShelf.position.set(-21, 0, -24.8);
+        const shelfFrame = new THREE.Mesh(new THREE.BoxGeometry(12, 5.0, 0.8), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+        shelfFrame.position.y = 2.5; potteryShelf.add(shelfFrame);
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 8; c++) {
+                const pot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), new THREE.MeshStandardMaterial({ color: 0xc2b29f }));
+                pot.scale.y = 1.25; pot.position.set(-4.8 + c * 1.35, 0.75 + r * 1.1, 0.5);
+                potteryShelf.add(pot);
+            }
+        }
+        scene.add(potteryShelf);
+
+        // =========================================================================
+        // 7. 12점 유물: [정밀 3D 실물 모형] + [박물관 골드 프레임 액자] 배치!
+        // =========================================================================
+        const clickableObjects = [];
+        const textureLoader = new THREE.TextureLoader();
+
+        artifactsData.forEach((item) => {
+            const group = new THREE.Group();
+            group.position.set(item.position.x, item.floorY, item.position.z);
+            group.rotation.y = item.rotationY;
+
+            // 1) 모던 블랙 2단 전시대
+            const pedBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 2.1), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.3 }));
+            pedBase.position.y = 0.425; pedBase.userData = { artifactId: item.id };
+            group.add(pedBase); clickableObjects.push(pedBase);
+
+            const pedTop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.5, 1.75), new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.4 }));
+            pedTop.position.y = 1.1; pedTop.userData = { artifactId: item.id };
+            group.add(pedTop); clickableObjects.push(pedTop);
+
+            // 2) 강화유리 쇼케이스 (야외 에밀레종 제외)
+            if (item.id !== 0) {
+                const glassBox = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.05, 2.9, 2.05),
+                    new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, roughness: 0.05 })
+                );
+                glassBox.position.y = 2.3; glassBox.userData = { artifactId: item.id };
+                group.add(glassBox);
+                const edges = new THREE.LineSegments(
+                    new THREE.EdgesGeometry(new THREE.BoxGeometry(2.05, 2.9, 2.05)),
+                    new THREE.LineBasicMaterial({ color: 0x71717a, transparent: true, opacity: 0.4 })
+                );
+                edges.position.y = 2.3; group.add(edges);
+            }
+
+            // 3) [핵심!] 각 유물별 실제 형태를 정교하게 조각한 3D 실물 모형 안치!
+            const realisticModel = buildRealisticArtifact3D(item);
+            realisticModel.position.y = 1.35;
+            realisticModel.traverse(child => {
+                if (child.isMesh) {
+                    child.userData = { artifactId: item.id };
+                    clickableObjects.push(child);
+                }
+            });
+            group.add(realisticModel);
+
+            // 4) 뒤편 대형 박물관 골드 프레임 액자 패널
+            const tex = textureLoader.load(item.displayUrl);
+            // 입체 액자 몰딩 백보드
+            const frameBacking = new THREE.Mesh(
+                new THREE.BoxGeometry(2.85, 3.55, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.6, roughness: 0.3 })
+            );
+            frameBacking.position.set(0, 3.3, -1.32);
+            group.add(frameBacking);
+
+            const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 3.4), new THREE.MeshBasicMaterial({ map: tex }));
+            panel.position.set(0, 3.3, -1.25); panel.userData = { artifactId: item.id };
+            group.add(panel); clickableObjects.push(panel);
+            panelMeshes[item.id] = panel;
+
+            // 폴더에 1.jpg ~ 12.jpg 파일이 있으면 자동으로 읽어서 예쁜 박물관 액자로 가공 후 적용!
+            const fileImg = new Image();
+            fileImg.crossOrigin = "Anonymous";
+            fileImg.onload = () => {
+                if (!localStorage.getItem('gyeongju_v7_img_' + item.id)) {
+                    const framedDataUrl = processUploadedPhotoToMuseumFrame(fileImg, item);
+                    item.displayUrl = framedDataUrl;
+                    panel.material.map = textureLoader.load(framedDataUrl);
+                    panel.material.needsUpdate = true;
+                    renderDrawerList();
+                }
+            };
+            fileImg.src = item.imageUrl;
+
+            const spot = new THREE.PointLight(0xfffbeb, 0.9, 10);
+            spot.position.set(0, 4.8, 1.2); group.add(spot);
+
+            scene.add(group);
+        });
+
+        // =========================================================================
+        // 8. 계단 보행 & 충돌 방지 엔진
+        // =========================================================================
+        const moveKeys = { w: false, a: false, s: false, d: false };
+        function setMoveKey(key, isDown) {
+            moveKeys[key] = isDown;
+            const btn = document.getElementById('key-' + key);
+            if (btn) btn.classList.toggle('pressed', isDown);
+        }
+        window.addEventListener('keydown', e => {
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') setMoveKey('w', true);
+            if (k === 's' || e.key === 'ArrowDown') setMoveKey('s', true);
+            if (k === 'a' || e.key === 'ArrowLeft') setMoveKey('a', true);
+            if (k === 'd' || e.key === 'ArrowRight') setMoveKey('d', true);
+        });
+        window.addEventListener('keyup', e => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') setMoveKey('w', false);
+            if (k === 's' || e.key === 'ArrowDown') setMoveKey('s', false);
+            if (k === 'a' || e.key === 'ArrowLeft') setMoveKey('a', false);
+            if (k === 'd' || e.key === 'ArrowRight') setMoveKey('d', false);
+        });
+
+        function getSlopeFloorY(nx, nz, currentFloorY) {
+            if (Math.abs(nx) <= 3.3 && nz <= -1.0 && nz >= -13.2) {
+                const ratio = Math.max(0, Math.min(1, (-1.0 - nz) / 12.2));
+                return ratio * 6.5;
+            }
+            if (nz < -13.2 && currentFloorY >= 2.0) {
+                return 6.5;
+            }
+            if (nz > -1.0 && currentFloorY <= 4.5) {
+                return 0.0;
+            }
+            return currentFloorY >= 4.0 ? 6.5 : 0.0;
+        }
+
+        function canWalkTo(nx, nz, floorY) {
+            if (nx < -30.2 || nx > 30.2 || nz < -24.2 || nz > 60) return false;
+
+            const inStairChannel = (Math.abs(nx) <= 3.2 && nz <= -0.5 && nz >= -14.5);
+
+            if (!inStairChannel && floorY >= 5.5) {
+                if (nz > 1.6 && Math.abs(nx) < 10.0) return false;
+                if (nz > -12.8 && Math.abs(nx) < 3.6) return false;
+            }
+
+            if (floorY < 2.0 && Math.abs(nz - 14.0) < 0.75) {
+                if (Math.abs(nx) > 4.4) return false;
+            }
+
+            if (nz < 14.0) {
+                if (Math.abs(nx - (-10.0)) < 0.65 || Math.abs(nx - 10.0) < 0.65) {
+                    if (nz > -1.2 || nz < -6.8) return false;
+                }
+            }
+            return true;
+        }
+
+        function updatePlayerMovement() {
+            if (!moveKeys.w && !moveKeys.a && !moveKeys.s && !moveKeys.d) return;
+
+            const fx = -Math.sin(player.yaw);
+            const fz = -Math.cos(player.yaw);
+            const rx = Math.cos(player.yaw);
+            const rz = -Math.sin(player.yaw);
+
+            let dx = 0, dz = 0;
+            if (moveKeys.w) { dx += fx; dz += fz; }
+            if (moveKeys.s) { dx -= fx; dz -= fz; }
+            if (moveKeys.d) { dx += rx; dz += rz; }
+            if (moveKeys.a) { dx -= rx; dz -= rz; }
+
+            const len = Math.hypot(dx, dz);
+            if (len > 0) {
+                const speed = 0.22;
+                dx = (dx / len) * speed;
+                dz = (dz / len) * speed;
+
+                const nextX = player.x + dx;
+                const nextZ = player.z + dz;
+                const nextFloorY = getSlopeFloorY(nextX, nextZ, player.floorY);
+
+                if (canWalkTo(nextX, nextZ, nextFloorY)) {
+                    player.x = nextX;
+                    player.z = nextZ;
+                    player.floorY = nextFloorY;
+                    player.y = player.floorY + 2.3;
+                    syncCameraToPlayer();
+                    updateLocationLabel();
+
+                    const isWoodFloor = (player.z < 14 && Math.abs(player.x) > 10);
+                    playFootstepSound(isWoodFloor);
+                }
+            }
+        }
+
+        function toggleStairFloor() {
+            closeModal();
+            playFootstepSound(false);
+            if (player.floorY < 3.25) {
+                new TWEEN.Tween(player)
+                    .to({ x: 0, z: -15.5, floorY: 6.5, y: 6.5 + 2.3, yaw: 0, pitch: 0.02 }, 1400)
+                    .easing(TWEEN.Easing.Quadratic.InOut)
+                    .onUpdate(() => { syncCameraToPlayer(); playFootstepSound(false); })
+                    .onComplete(updateLocationLabel)
+                    .start();
+            } else {
+                new TWEEN.Tween(player)
+                    .to({ x: 0, z: 2.5, floorY: 0.0, y: 2.3, yaw: 0, pitch: 0.02 }, 1400)
+                    .easing(TWEEN.Easing.Quadratic.InOut)
+                    .onUpdate(() => { syncCameraToPlayer(); playFootstepSound(false); })
+                    .onComplete(updateLocationLabel)
+                    .start();
+            }
+        }
+
+        function updateLocationLabel() {
+            const x = player.x, z = player.z, fy = player.floorY;
+            const label = document.getElementById('current-room-label');
+            let btnIdx = 0;
+
+            if (z > 14) {
+                label.innerText = "📍 현재 위치: 야외 정문 광장 (본관 기와지붕 & 성덕대왕신종각)";
+                btnIdx = 0;
+            } else if (fy > 0.2 && fy < 6.3) {
+                label.innerText = `📍 현재 위치: 중앙 대계단 경사 이동 중 (높이 ${fy.toFixed(1)}m / 2층 연결)`;
+                btnIdx = fy > 3.2 ? 4 : 1;
+            } else if (fy >= 6.3) {
+                if (x < -10) { label.innerText = "📍 현재 위치: 2층 좌측 제3전시실 (신라미술관)"; btnIdx = 5; }
+                else if (x > 10) { label.innerText = "📍 현재 위치: 2층 우측 제4전시실 (월지관)"; btnIdx = 6; }
+                else { label.innerText = "📍 현재 위치: 2층 중앙 홀 (양옆 복도를 따라 좌·우 전시실로 이동하세요)"; btnIdx = 4; }
+            } else {
+                if (x < -10) { label.innerText = "📍 현재 위치: 1층 좌측 제1전시실 (신라의 건국과 성장)"; btnIdx = 2; }
+                else if (x > 10) { label.innerText = "📍 현재 위치: 1층 우측 제2전시실 (왕릉과 황금문화)"; btnIdx = 3; }
+                else { label.innerText = "📍 현재 위치: 1층 중앙 로비 (실내 바닥 중앙 Fine-H 로고 & 2층 연결 계단)"; btnIdx = 1; }
+            }
+            document.querySelectorAll('.room-btn').forEach((b, i) => b.classList.toggle('active', i === btnIdx));
+        }
+
+        function teleportToZone(zone) {
+            closeModal();
+            let target = { x: 0, y: 2.3, z: 42, floorY: 0, yaw: 0, pitch: 0.05 };
+
+            if (zone === 'lobby1f') target = { x: 0, y: 2.3, z: 11.5, floorY: 0, yaw: 0, pitch: -0.15 };
+            else if (zone === 'hall1_1f') target = { x: -13, y: 2.3, z: -4, floorY: 0, yaw: Math.PI / 2, pitch: 0 };
+            else if (zone === 'hall2_1f') target = { x: 13, y: 2.3, z: -4, floorY: 0, yaw: -Math.PI / 2, pitch: 0 };
+            else if (zone === 'lobby2f') target = { x: 0, y: 8.8, z: -16.0, floorY: 6.5, yaw: 0, pitch: 0 };
+            else if (zone === 'hall3_2f') target = { x: -13, y: 8.8, z: -6, floorY: 6.5, yaw: Math.PI / 2, pitch: 0 };
+            else if (zone === 'hall4_2f') target = { x: 13, y: 8.8, z: -6, floorY: 6.5, yaw: -Math.PI / 2, pitch: 0 };
+
+            new TWEEN.Tween(player)
+                .to(target, 950)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .onUpdate(syncCameraToPlayer)
+                .onComplete(updateLocationLabel)
+                .start();
+        }
+
+        function focusArtifact(id) {
+            const item = artifactsData[id];
+            const dist = 4.4;
+            const camX = item.position.x + Math.sin(item.rotationY) * dist;
+            const camZ = item.position.z + Math.cos(item.rotationY) * dist;
+            const camY = item.floorY + 2.3;
+
+            new TWEEN.Tween(player)
+                .to({ x: camX, y: camY, z: camZ, floorY: item.floorY, yaw: item.rotationY, pitch: 0.02 }, 850)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .onUpdate(syncCameraToPlayer)
+                .onComplete(() => {
+                    updateLocationLabel();
+                    openArtifactModal(id);
+                })
+                .start();
+        }
+
+        const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+        let downPos = { x: 0, y: 0 };
+        renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
+        renderer.domElement.addEventListener('pointerup', e => {
+            if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            const stairHits = raycaster.intersectObjects(stairClickObjects);
+            if (stairHits.length > 0) {
+                toggleStairFloor();
+                return;
+            }
+
+            const hits = raycaster.intersectObjects(clickableObjects);
+            if (hits.length > 0 && hits[0].object.userData.artifactId !== undefined) {
+                focusArtifact(hits[0].object.userData.artifactId);
+            }
+        });
+
+        // =========================================================================
+        // 9. [사진 등록 시 예쁜 박물관 골드 액자로 자동 가공 & 미리보기 썸네일 표시!]
+        // =========================================================================
+        function renderDrawerList() {
+            const listEl = document.getElementById('drawer-list');
+            listEl.innerHTML = '';
+            artifactsData.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'drawer-item';
+                div.innerHTML = `
+                    <img class="drawer-thumb" src="${item.displayUrl}" onclick="focusArtifact(${item.id})" title="클릭하여 유물 앞으로 이동">
+                    <div class="drawer-item-info" onclick="focusArtifact(${item.id})">
+                        <div class="drawer-item-title">${item.id + 1}. ${item.title}</div>
+                        <div class="drawer-item-sub">${item.room} · ${visitedStamps.has(item.id) ? '관람완료 ✓' : '미관람'}</div>
+                    </div>
+                    <label class="upload-label">
+                        📷 사진 등록
+                        <input type="file" accept="image/*" style="display:none;" onchange="handleImageUpload(event, ${item.id})">
+                    </label>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+        renderDrawerList();
+
+        function applyUploadedPhotoToArtifact(file, artifactId) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const rawImg = new Image();
+                rawImg.onload = function() {
+                    const item = artifactsData[artifactId];
+                    // 업로드된 원본 사진을 박물관 공식 골드 프레임 + 벨벳 매트 + 유물 명패 액자로 자동 가공!
+                    const framedDataUrl = processUploadedPhotoToMuseumFrame(rawImg, item);
+                    item.displayUrl = framedDataUrl;
+                    try { localStorage.setItem('gyeongju_v7_img_' + artifactId, framedDataUrl); } catch (err) {}
+
+                    // 3D 전시관 액자 텍스처 즉시 교체
+                    const newTex = textureLoader.load(framedDataUrl);
+                    panelMeshes[artifactId].material.map = newTex;
+                    panelMeshes[artifactId].material.needsUpdate = true;
+
+                    // 모달창이 열려 있으면 모달 이미지도 즉시 갱신
+                    if (currentArtifact && currentArtifact.id === artifactId) {
+                        document.getElementById('modal-img').src = framedDataUrl;
+                    }
+                    renderDrawerList();
+                    focusArtifact(artifactId);
+                };
+                rawImg.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleImageUpload(event, artifactId) {
+            applyUploadedPhotoToArtifact(event.target.files[0], artifactId);
+        }
+
+        function handleModalImageUpload(event) {
+            if (!currentArtifact) return;
+            applyUploadedPhotoToArtifact(event.target.files[0], currentArtifact.id);
+        }
+
+        function toggleDrawer() {
+            const el = document.getElementById('side-drawer');
+            el.style.display = (el.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        let currentArtifact = null;
+        function openArtifactModal(id) {
+            currentArtifact = artifactsData[id];
+            document.getElementById('modal-era').innerText = `${currentArtifact.room} | ${currentArtifact.era}`;
+            document.getElementById('modal-title').innerText = currentArtifact.title;
+            document.getElementById('modal-desc').innerText = currentArtifact.desc;
+            document.getElementById('modal-point').innerText = currentArtifact.point;
+            const imgEl = document.getElementById('modal-img');
+            imgEl.classList.remove('zoomed');
+            imgEl.src = currentArtifact.displayUrl;
+            document.getElementById('artifact-modal').style.display = 'flex';
+            visitedStamps.add(id);
+            document.getElementById('stamp-status').innerText = `🌟 관람 스탬프: ${visitedStamps.size} / 12`;
+            if (visitedStamps.size === 12) document.getElementById('btn-open-cert').style.display = 'inline-block';
+            renderDrawerList();
+        }
+        function closeModal() {
+            document.getElementById('artifact-modal').style.display = 'none';
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+        function toggleZoom(img) { img.classList.toggle('zoomed'); }
+        function speakDescription() {
+            if (!('speechSynthesis' in window) || !currentArtifact) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(`${currentArtifact.title}. ${currentArtifact.desc} ${currentArtifact.point}`);
+            utter.lang = 'ko-KR'; utter.rate = 0.95;
+            window.speechSynthesis.speak(utter);
+        }
+        function openCertModal() { document.getElementById('cert-modal').style.display = 'flex'; }
+        function closeCertModal() { document.getElementById('cert-modal').style.display = 'none'; }
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            TWEEN.update(time);
+            updatePlayerMovement();
+            renderer.render(scene, camera);
+        }
+        requestAnimationFrame(animate);
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
